@@ -119,7 +119,7 @@ export default function Training({ navigate }) {
         onAction: (id) => actionRef.current && actionRef.current(id),
         vrContainer: vrRef.current,
         onArFallback: (note) => { setArFallbackNote(note); setDrillMode('firstperson'); setArMode(false); },
-        onHandStatus: (s) => { setHandStatus(s === 'slow' ? 'Hand tracking was slow, switched to tap.' : ''); },
+        onHandStatus: (s) => { setHandStatus(s === 'slow' ? 'Hand tracking was slow, switched to tap.' : s === 'unavailable' ? 'Hand tracking unavailable on this device.' : ''); },
         onPlaced: () => setArPlaced(true),
       });
       sceneRef.current = ctrl;
@@ -393,6 +393,7 @@ export default function Training({ navigate }) {
 
   return (
     <div className="train-root">
+      {!arMode && (
       <header className="train-top">
         <Logo onClick={exit} />
         <div className="train-meta">
@@ -402,6 +403,10 @@ export default function Training({ navigate }) {
         </div>
         <button className="btn line small" onClick={exit}>Exit</button>
       </header>
+      )}
+      {arMode && (
+        <button className="btn line small" onClick={exit} style={{ position: 'absolute', top: 12, right: 12, zIndex: 7 }}>Exit</button>
+      )}
 
       <div className={`train-stage ${arMode ? 'ar-stage' : ''}`}>
         <canvas ref={canvasRef} className="scene-canvas" aria-label="Interactive 3D power press" />
@@ -471,7 +476,7 @@ export default function Training({ navigate }) {
               </div>
             )}
 
-            {!criticalAlert && (
+            {!criticalAlert && !arMode && (
               <div className="dock train-dock">
                 {allowHints && expected && (
                   <button className="dock-btn primary" onClick={revealHint} disabled={hintArmed}>
@@ -485,7 +490,7 @@ export default function Training({ navigate }) {
               </div>
             )}
 
-            {hintText && !criticalAlert && (
+            {hintText && !criticalAlert && !arMode && (
               <div className="hint-bubble" role="note">
                 <span className="mono">{autoHint ? 'Adapted hint' : 'Hint'}</span>
                 <p>{hintText}</p>

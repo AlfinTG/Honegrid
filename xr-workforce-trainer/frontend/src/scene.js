@@ -73,6 +73,7 @@ export function createPressScene(canvas, opts = {}) {
 
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: ar, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+  if (ar) renderer.setClearColor(0x000000, 0);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.12;
@@ -89,7 +90,7 @@ export function createPressScene(canvas, opts = {}) {
   }
 
   const camera = new THREE.PerspectiveCamera(ar ? 55 : 38, 1, 0.1, 80);
-  if (ar) camera.position.set(0, 1.6, 0);
+  if (ar) camera.position.set(0, 1.4, 0);
   else camera.position.set(6.3, 3.9, 7.6);
 
   const rig = new THREE.Group();
@@ -132,7 +133,7 @@ export function createPressScene(canvas, opts = {}) {
     const shadowPlane = new THREE.Mesh(new THREE.PlaneGeometry(6, 6), new THREE.ShadowMaterial({ opacity: 0.45 }));
     shadowPlane.rotation.x = -Math.PI / 2;
     shadowPlane.receiveShadow = true;
-    shadowPlane.position.set(0, 0, -1.5);
+    shadowPlane.position.set(0, 0, -2.0);
     scene.add(shadowPlane);
   }
 
@@ -149,7 +150,7 @@ export function createPressScene(canvas, opts = {}) {
   const press = new THREE.Group();
   const arScale = ar ? 0.65 : 1;
   press.scale.setScalar(arScale);
-  press.position.set(0, 0, ar ? -1.5 : 0);
+  press.position.set(0, 0, ar ? -2.0 : 0);
   scene.add(press);
 
   // base / plinth
@@ -346,7 +347,7 @@ export function createPressScene(canvas, opts = {}) {
 
   // ---- controls ----
   const controls = new OrbitControls(camera, canvas);
-  controls.target.set(0, 1.45, ar ? -1.5 : 0);
+  controls.target.set(0, 1.45, ar ? -2.0 : 0);
   controls.enableDamping = true;
   controls.dampingFactor = 0.07;
   controls.enablePan = false;
@@ -387,7 +388,7 @@ export function createPressScene(canvas, opts = {}) {
     controls.update();
   }
   if (ar) {
-    camera.lookAt(0, 1.4, -1.5);
+    camera.lookAt(0, 1.4, -2.0);
   }
 
   // ---- tween state ----
@@ -525,26 +526,53 @@ export function createPressScene(canvas, opts = {}) {
   let handFrames = 0;
   let handStart = performance.now();
   let handFallback = false;
+  let lowFpsStreak = 0;
+  let hasOrient = false;
+  let orientAlpha = 0, orientBeta = 0, orientGamma = 0;
   const gloveCursor = ar ? document.createElement('div') : null;
   if (gloveCursor) {
     gloveCursor.style.position = 'absolute';
-    gloveCursor.style.width = '44px'; gloveCursor.style.height = '44px';
+    gloveCursor.style.width = '64px'; gloveCursor.style.height = '64px';
     gloveCursor.style.borderRadius = '50%';
-    gloveCursor.style.background = 'rgba(242,160,61,0.35)';
+    gloveCursor.style.background = 'rgba(242,160,61,0.28)';
     gloveCursor.style.border = '2px solid #f2a03d';
     gloveCursor.style.pointerEvents = 'none';
     gloveCursor.style.zIndex = '7';
     gloveCursor.style.display = 'none';
     canvas.parentElement.appendChild(gloveCursor);
   }
+  // AR hand overlay canvas
+  const handCanvas = ar ? document.createElement('canvas') : null;
+  if (handCanvas) {
+    handCanvas.style.position = 'absolute';
+    handCanvas.style.inset = '0';
+    handCanvas.style.width = '100%';
+    handCanvas.style.height = '100%';
+    handCanvas.style.pointerEvents = 'none';
+    handCanvas.style.zIndex = '6';
+    canvas.parentElement.appendChild(handCanvas);
+  }
 
+  const arTest = ar && typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('arTest') === '1';
   if (ar) {
-    // camera
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    if (arTest) {
+      // test mode: use office photo as background
+      const bg = document.createElement('div');
+      bg.style.position = 'absolute'; bg.style.inset = '0';
+      bg.style.backgroundImage = "url('/office.jpg')";
+      bg.style.backgroundSize = 'cover'; bg.style.backgroundPosition = 'center';
+      bg.style.zIndex = '0';
+      canvas.parentElement.insertBefore(bg, canvas);
+      canvas.style.background = 'transparent';
+      // auto-place after short delay
+      setTimeout(() => {
+        if (!placed) { placed = true; state.placed = true; press.visible = true; onPlaced(); }
+      }, 500);
+      onHandStatus('');
+    } else if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       onArFallback('This browser cannot access the camera.');
-      // disable ar visually
     } else {
-      navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false })
+      navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 640 }, height: { ideal: 480 } }, audio: false })
         .then((stream) => {
           video = document.createElement('video');
           video.srcObject = stream;
@@ -558,9 +586,24 @@ export function createPressScene(canvas, opts = {}) {
           video.style.zIndex = '0';
           canvas.parentElement.insertBefore(video, canvas);
           canvas.style.background = 'transparent';
-          video.play().catch(() => {});
+          video.play().then(() => {}).catch(() => {});
+          // ensure stream is live
+          setTimeout(() => {
+            if (!video || video.readyState < 2) {
+              onArFallback('Rear camera did not start. Switched to first-person mode.');
+            }
+          }, 3000);
           // load hand landmarker
           loadHandLandmarker();
+          // device orientation (best effort)
+          if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+            // request on first tap (placeHandler)
+          } else {
+            window.addEventListener('deviceorientation', (e) => {
+              if (e.alpha == null) return;
+              orientAlpha = e.alpha; orientBeta = e.beta; orientGamma = e.gamma; hasOrient = true;
+            });
+          }
         })
         .catch((err) => {
           onArFallback(err && err.name === 'NotAllowedError' ? 'Camera permission denied. Switched to first-person mode.' : 'Camera could not start. Switched to first-person mode.');
@@ -570,6 +613,17 @@ export function createPressScene(canvas, opts = {}) {
     // one-tap placement
     const placeHandler = (e) => {
       if (placed) return;
+      // request device orientation permission if needed
+      if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+        DeviceOrientationEvent.requestPermission().then((perm) => {
+          if (perm === 'granted') {
+            window.addEventListener('deviceorientation', (ev) => {
+              if (ev.alpha == null) return;
+              orientAlpha = ev.alpha; orientBeta = ev.beta; orientGamma = ev.gamma; hasOrient = true;
+            });
+          }
+        }).catch(() => {});
+      }
       placed = true;
       state.placed = true;
       press.visible = true;
@@ -585,7 +639,7 @@ export function createPressScene(canvas, opts = {}) {
       const vision = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/+esm');
       const filesetResolver = await vision.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
       handLandmarker = await vision.HandLandmarker.createFromOptions(filesetResolver, {
-        baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task' },
+        baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task', delegate: 'GPU' },
         runningMode: 'VIDEO',
         numHands: 1,
       });
@@ -643,24 +697,35 @@ export function createPressScene(canvas, opts = {}) {
     }
 
     // AR hand tracking
-    if (ar && video && video.readyState >= 2 && handLandmarker && !handFallback) {
+    if (ar && video && video.readyState >= 2 && handLandmarker) {
       const now = performance.now();
-      if (now - lastHandTime > 33) { // ~30fps
+      if (now - lastHandTime > 80) { // ~12fps cap input
         lastHandTime = now;
         try {
           const res = handLandmarker.detectForVideo(video, now);
           handFrames++;
           const elapsed = now - handStart;
-          if (elapsed > 2000) {
-            handFps = (handFrames / elapsed) * 1000;
-            if (handFps < 12) {
+          if (elapsed > 1000) {
+            const fps = (handFrames / elapsed) * 1000;
+            handFps = fps;
+            if (fps < 8) {
+              lowFpsStreak = (lowFpsStreak || 0) + 1;
+            } else {
+              lowFpsStreak = 0;
+              if (handFallback) {
+                handFallback = false;
+                onHandStatus('ok');
+              }
+            }
+            if (lowFpsStreak >= 5 && !handFallback) {
               handFallback = true;
               onHandStatus('slow');
               if (gloveCursor) gloveCursor.style.display = 'none';
+              if (handCanvas) { const c = handCanvas.getContext('2d'); c && c.clearRect(0,0,handCanvas.width,handCanvas.height); }
             }
             handFrames = 0; handStart = now;
           }
-          if (res && res.landmarks && res.landmarks.length > 0) {
+          if (!handFallback && res && res.landmarks && res.landmarks.length > 0) {
             const lm = res.landmarks[0];
             const tip = lm[8];
             const rect = canvas.getBoundingClientRect();
@@ -668,8 +733,33 @@ export function createPressScene(canvas, opts = {}) {
             const sy = tip.y * rect.height;
             if (gloveCursor) {
               gloveCursor.style.display = 'block';
-              gloveCursor.style.left = (sx - 22) + 'px';
-              gloveCursor.style.top = (sy - 22) + 'px';
+              gloveCursor.style.left = (sx - 32) + 'px';
+              gloveCursor.style.top = (sy - 32) + 'px';
+            }
+            // draw hand on overlay canvas
+            if (handCanvas) {
+              if (handCanvas.width !== canvas.width || handCanvas.height !== canvas.height) {
+                handCanvas.width = canvas.width; handCanvas.height = canvas.height;
+              }
+              const cctx = handCanvas.getContext('2d');
+              cctx.clearRect(0, 0, handCanvas.width, handCanvas.height);
+              const pairs = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+              cctx.strokeStyle = '#f2a03d'; cctx.lineWidth = 2;
+              for (const [a,b] of pairs) {
+                cctx.beginPath();
+                cctx.moveTo(lm[a].x * handCanvas.width, lm[a].y * handCanvas.height);
+                cctx.lineTo(lm[b].x * handCanvas.width, lm[b].y * handCanvas.height);
+                cctx.stroke();
+              }
+              cctx.fillStyle = '#f2a03d';
+              for (const p of lm) {
+                cctx.beginPath(); cctx.arc(p.x * handCanvas.width, p.y * handCanvas.height, 3, 0, Math.PI*2); cctx.fill();
+              }
+              // glove on knuckles (landmark 9)
+              const k = lm[9];
+              cctx.beginPath(); cctx.arc(k.x * handCanvas.width, k.y * handCanvas.height, 14, 0, Math.PI*2);
+              cctx.fillStyle = 'rgba(242,160,61,0.35)'; cctx.fill();
+              cctx.strokeStyle = '#f2a03d'; cctx.lineWidth = 2; cctx.stroke();
             }
             // dwell trigger
             const id = pickClient(sx + rect.left, sy + rect.top);
@@ -684,9 +774,20 @@ export function createPressScene(canvas, opts = {}) {
             }
           } else {
             if (gloveCursor) gloveCursor.style.display = 'none';
+            if (handCanvas) { const c = handCanvas.getContext('2d'); c && c.clearRect(0,0,handCanvas.width,handCanvas.height); }
           }
         } catch (e) { /* ignore */ }
       }
+    }
+
+    // AR device orientation look-around
+    if (ar && hasOrient) {
+      const deg = Math.PI / 180;
+      // alpha: compass heading (yaw), beta: front-back tilt, gamma: left-right roll
+      camera.rotation.order = 'YXZ';
+      camera.rotation.y = -orientAlpha * deg;
+      camera.rotation.x = (orientBeta - 90) * deg;
+      camera.rotation.z = orientGamma * deg * 0.1;
     }
 
     if (controls.enabled) controls.update();
@@ -704,6 +805,7 @@ export function createPressScene(canvas, opts = {}) {
       try { const s = video.srcObject; if (s) s.getTracks().forEach((t) => t.stop()); } catch (e) {}
     }
     if (gloveCursor && gloveCursor.parentElement) gloveCursor.parentElement.removeChild(gloveCursor);
+    if (handCanvas && handCanvas.parentElement) handCanvas.parentElement.removeChild(handCanvas);
     scene.traverse((o) => {
       if (o.geometry) o.geometry.dispose();
       if (o.material) {

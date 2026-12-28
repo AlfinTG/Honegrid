@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import Landing from './Landing.jsx';
 import Training from './Training.jsx';
 import Report from './Report.jsx';
-import Instructor from './Instructor.jsx';
+import HandTest from './HandTest.jsx';
 
 function useRoute() {
   const [path, setPath] = useState(window.location.pathname);
@@ -27,5 +27,6 @@ export default function App() {
   if (path === '/train' || path.startsWith('/train/')) return <Training navigate={navigate} />;
   if (path.startsWith('/r/')) return <Report id={decodeURIComponent(path.slice(3))} navigate={navigate} />;
   if (path === '/instructor') return <Instructor navigate={navigate} />;
+  if (path === '/dev/hand-test') return <HandTest />;
   return <Landing navigate={navigate} />;
 }
