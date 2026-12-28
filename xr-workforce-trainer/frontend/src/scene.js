@@ -252,6 +252,28 @@ export function createPressScene(canvas, opts = {}) {
   coolFill.position.set(6, 4, -2);
   scene.add(coolFill);
 
+  // ---- real PBR textures (Polyhaven CC0) - loaded before any material that uses them ----
+  const texLoader = new THREE.TextureLoader();
+  function loadTex(path, rx, ry) { const t = texLoader.load(path); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.colorSpace = THREE.SRGBColorSpace; return t; }
+  function loadTexL(path, rx, ry) { const t = texLoader.load(path); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); return t; }
+  const paintedDiff = loadTex('/textures/metal_plate_diff.jpg', 1.5, 1.5);
+  const paintedNor = loadTexL('/textures/metal_plate_nor.jpg', 1.5, 1.5);
+  const paintedRough = loadTexL('/textures/metal_plate_rough.jpg', 1.5, 1.5);
+  const paintedMetal = loadTexL('/textures/metal_plate_metal.jpg', 1.5, 1.5);
+  const steelDiff = loadTex('/textures/metal_plate_02_diff.jpg', 2, 2);
+  const steelNor = loadTexL('/textures/metal_plate_02_nor.jpg', 2, 2);
+  const steelRough = loadTexL('/textures/metal_plate_02_rough.jpg', 2, 2);
+  const steelMetal = loadTexL('/textures/metal_plate_02_metal.jpg', 2, 2);
+  const rustDiff = loadTex('/textures/rust_coarse_diff.jpg', 1, 1);
+  const rustNor = loadTexL('/textures/rust_coarse_nor.jpg', 1, 1);
+  const rustRough = loadTexL('/textures/rust_coarse_rough.jpg', 1, 1);
+  const floorDiff = loadTex('/textures/concrete_diff.jpg', 4, 4);
+  const floorNor = loadTexL('/textures/concrete_nor.jpg', 4, 4);
+  const floorRough = loadTexL('/textures/concrete_rough.jpg', 4, 4);
+  const rubberDiff = loadTex('/textures/rubber_diff.jpg', 3, 3);
+  const rubberNor = loadTexL('/textures/rubber_nor.jpg', 3, 3);
+  const rubberRough = loadTexL('/textures/rubber_rough.jpg', 3, 3);
+
   // ---- floor (contact shadow in AR) ----
   let floor = null;
   if (!ar) {
@@ -276,28 +298,6 @@ export function createPressScene(canvas, opts = {}) {
     shadowPlane.position.set(0, 0, -standDist);
     scene.add(shadowPlane);
   }
-
-  // ---- real PBR textures (Polyhaven CC0) ----
-  const texLoader = new THREE.TextureLoader();
-  function loadTex(path, rx, ry) { const t = texLoader.load(path); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.colorSpace = THREE.SRGBColorSpace; return t; }
-  function loadTexL(path, rx, ry) { const t = texLoader.load(path); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); return t; }
-  const paintedDiff = loadTex('/textures/metal_plate_diff.jpg', 1.5, 1.5);
-  const paintedNor = loadTexL('/textures/metal_plate_nor.jpg', 1.5, 1.5);
-  const paintedRough = loadTexL('/textures/metal_plate_rough.jpg', 1.5, 1.5);
-  const paintedMetal = loadTexL('/textures/metal_plate_metal.jpg', 1.5, 1.5);
-  const steelDiff = loadTex('/textures/metal_plate_02_diff.jpg', 2, 2);
-  const steelNor = loadTexL('/textures/metal_plate_02_nor.jpg', 2, 2);
-  const steelRough = loadTexL('/textures/metal_plate_02_rough.jpg', 2, 2);
-  const steelMetal = loadTexL('/textures/metal_plate_02_metal.jpg', 2, 2);
-  const rustDiff = loadTex('/textures/rust_coarse_diff.jpg', 1, 1);
-  const rustNor = loadTexL('/textures/rust_coarse_nor.jpg', 1, 1);
-  const rustRough = loadTexL('/textures/rust_coarse_rough.jpg', 1, 1);
-  const floorDiff = loadTex('/textures/concrete_diff.jpg', 4, 4);
-  const floorNor = loadTexL('/textures/concrete_nor.jpg', 4, 4);
-  const floorRough = loadTexL('/textures/concrete_rough.jpg', 4, 4);
-  const rubberDiff = loadTex('/textures/rubber_diff.jpg', 3, 3);
-  const rubberNor = loadTexL('/textures/rubber_nor.jpg', 3, 3);
-  const rubberRough = loadTexL('/textures/rubber_rough.jpg', 3, 3);
 
   // ---- materials (dark industrial slate grey) ----
   const steelDark = mat(0x46525c, { metalness: 0.15, roughness: 0.6, map: paintedDiff, normalMap: paintedNor, roughnessMap: paintedRough, metalnessMap: paintedMetal });

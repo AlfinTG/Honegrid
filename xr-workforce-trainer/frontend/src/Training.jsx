@@ -141,7 +141,8 @@ export default function Training({ navigate }) {
       sceneRef.current = ctrl;
       ctrl.resetRound(planRef.current);
     } catch (e) {
-      setError('3D view could not start on this device. Use a browser with WebGL enabled.');
+      console.error('3D scene failed to start:', e);
+      setError('3D view could not start: ' + (e && e.message ? e.message : String(e)));
       sceneRef.current = null;
     }
     return () => {
