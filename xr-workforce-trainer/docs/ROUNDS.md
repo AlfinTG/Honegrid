@@ -30,3 +30,13 @@ One entry per loop turn. Score is a strict hackathon judge score out of 10.
 - **Commit:** cf9d896
 - **Bundle:** `index-CRWJ6D9L.js`
 - **Unproven:** Actual phone framing/placement and AR step completion on hardware; 390 px screenshots were not captured at true device width.
+
+## Round 4 — 29 Dec 2026
+
+- **Score:** 7/10
+- **Biggest gap against IND-03:** Moulder read as a generic table, AR test page opened inside the press throat, and the onboarding AR card named the press on every machine.
+- **Change:** Rebuilt the moulder as an injection moulding machine (base, clamp frame with tie bars, fixed and moving platens, mould halves, safety gate, barrel with heater bands, nozzle, hopper, control panel with E-stop, oil tank guard). Fixed AR first-frame distance to use the real aspect ratio before placement. Used the selected machine's name in the onboarding AR card.
+- **Verified:** Desktop screenshots show the moulder reads as an injection machine and the AR test page shows the whole press at standing distance with a readable place hint; no console errors; build passes; bundle `index-D2qkwmjb.js`.
+- **Commit:** pending
+- **Bundle:** `index-D2qkwmjb.js`
+- **Unproven:** True 390 px capture of the new frames and real-phone AR placement, hit-test and anchors.

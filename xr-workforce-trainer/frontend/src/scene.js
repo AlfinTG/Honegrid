@@ -1076,7 +1076,14 @@ export function createPressScene(canvas, opts = {}) {
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     if (!ar) frameCamera();
-    if (ar && placed) press.position.z = -arStandDist();
+    if (ar) {
+      const d = arStandDist();
+      camera.lookAt(0, 1.525, -d);
+      if (!placed) {
+        press.position.z = -d;
+        press.visible = true;
+      }
+    }
   }
   const ro = new ResizeObserver(resize);
   if (canvas.parentElement) ro.observe(canvas.parentElement);

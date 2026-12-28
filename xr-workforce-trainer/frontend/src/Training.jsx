@@ -384,7 +384,7 @@ export default function Training({ navigate }) {
               <div className="mode-picker">
                 <button type="button" className={`mode-opt ${drillMode === 'ar' ? 'is-active' : ''}`} onClick={() => setDrillMode('ar')}>
                   <strong>AR: machine in your room</strong>
-                  <span>Phone rear camera, place the press on your floor with one tap.</span>
+                  <span>{`Phone rear camera, place the ${machine.name} on your floor with one tap.`}</span>
                 </button>
                 <button type="button" className={`mode-opt ${drillMode === 'firstperson' ? 'is-active' : ''}`} onClick={() => setDrillMode('firstperson')}>
                   <strong>Headset / laptop: first person</strong>
