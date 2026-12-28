@@ -201,9 +201,12 @@ export function createPressScene(canvas, opts = {}) {
   function framingDist(aspect) {
     const vfov = (70 * Math.PI) / 180;
     const hfov = 2 * Math.atan(Math.tan(vfov / 2) * Math.max(0.1, aspect));
-    const dv = (PRESS_SPAN_H / 2) / Math.tan(vfov / 2);
-    const dh = (PRESS_SPAN_W / 2) / Math.tan(hfov / 2);
-    return Math.max(dv, dh) * 1.10; // 10% margin
+    // reserve extra vertical space for the step dock at the bottom of the canvas
+    const effH = PRESS_SPAN_H * 1.32;
+    const effW = PRESS_SPAN_W * 1.15;
+    const dv = (effH / 2) / Math.tan(vfov / 2);
+    const dh = (effW / 2) / Math.tan(hfov / 2);
+    return Math.max(dv, dh);
   }
   const standDist = framingDist(1);
   window.__honegridStandDist = standDist;

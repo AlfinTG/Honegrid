@@ -23,7 +23,6 @@ export function createGenericScene(canvas, opts = {}) {
   else { scene.background = new THREE.Color(0x8a9098); scene.fog = new THREE.Fog(0x8a9098, 12, 30); }
 
   const camera = new THREE.PerspectiveCamera(70, 1, 0.1, 80);
-  camera.position.set(0, 1.8, 3.5);
 
   // lighting
   const key = new THREE.DirectionalLight(0xfff1dc, 9.0);
@@ -65,33 +64,66 @@ export function createGenericScene(canvas, opts = {}) {
   machineGroup.position.set(0, 0, 0);
   scene.add(machineGroup);
 
-  // frame camera to the machine so wide machines (brake) are not cut off
+  // frame camera to the machine's bounding box, fitting width AND height for any aspect ratio
   const _box = new THREE.Box3().setFromObject(machineGroup);
-  const _size = _box.getSize(new THREE.Vector3());
   const _center = _box.getCenter(new THREE.Vector3());
-  const _span = Math.max(_size.x, _size.y, 0.5);
-  const _dist = (_span / 2) / Math.tan((70 * Math.PI / 180) / 2) * 1.35;
-  camera.position.set(_center.x, _center.y + _size.y * 0.1, _dist);
+  const _corners = [];
+  for (const x of [_box.min.x, _box.max.x]) for (const y of [_box.min.y, _box.max.y]) for (const z of [_box.min.z, _box.max.z]) _corners.push(new THREE.Vector3(x, y, z));
+  const EYE_Y = 1.5;
+  const _target = _center.clone();
+  let _userMoved = false;
+  function _fitDistance(aspect) {
+    const tmpCam = new THREE.PerspectiveCamera(70, aspect, 0.1, 80);
+    function ok(d) {
+      tmpCam.position.set(_center.x, EYE_Y, _center.z + d);
+      tmpCam.lookAt(_target);
+      tmpCam.updateMatrixWorld();
+      const proj = new THREE.Matrix4().multiplyMatrices(tmpCam.projectionMatrix, tmpCam.matrixWorldInverse);
+      for (const c of _corners) {
+        const v = c.clone().applyMatrix4(proj);
+        const nx = v.x / v.w, ny = v.y / v.w;
+        if (nx < -0.86 || nx > 0.86) return false;
+        if (ny < -0.78 || ny > 0.86) return false;
+      }
+      return true;
+    }
+    let lo = 0.5, hi = 60;
+    while (!ok(hi) && hi < 400) hi *= 2;
+    for (let i = 0; i < 48; i++) { const m = (lo + hi) / 2; if (ok(m)) hi = m; else lo = m; }
+    return hi;
+  }
+  function _frameCamera() {
+    const w = canvas.clientWidth || 800;
+    const h = canvas.clientHeight || 600;
+    const aspect = Math.max(0.1, w / h);
+    renderer.setSize(w, h, false);
+    camera.fov = 70;
+    camera.aspect = aspect;
+    if (!_userMoved) {
+      const d = _fitDistance(aspect);
+      camera.position.set(_center.x, EYE_Y, _center.z + d);
+      controls.target.copy(_target);
+    }
+    camera.updateProjectionMatrix();
+    controls.update();
+  }
 
   // camera target
   const controls = new OrbitControls(camera, canvas);
-  controls.target.copy(_center);
+  controls.target.copy(_target);
   controls.enableDamping = true;
   controls.dampingFactor = 0.07;
   controls.enablePan = false;
   controls.minDistance = 1.0;
-  controls.maxDistance = 9.0;
+  controls.maxDistance = 40;
+  controls.addEventListener('start', () => { _userMoved = true; });
+
+  _frameCamera();
 
   // resize
-  function resize() {
-    const w = canvas.clientWidth || 800;
-    const h = canvas.clientHeight || 600;
-    renderer.setSize(w, h, false);
-    camera.aspect = w / h;
-    camera.updateProjectionMatrix();
-  }
-  resize();
-  window.addEventListener('resize', resize);
+  const _ro = new ResizeObserver(() => _frameCamera());
+  _ro.observe(canvas);
+  window.addEventListener('resize', _frameCamera);
 
   // hotspots
   const hotspots = {};
@@ -118,7 +150,8 @@ export function createGenericScene(canvas, opts = {}) {
   function unlock() { state.locked = false; }
   function setPlan(p) { /* no-op */ }
   function dispose() {
-    window.removeEventListener('resize', resize);
+    window.removeEventListener('resize', _frameCamera);
+    _ro.disconnect();
     renderer.dispose();
   }
 
