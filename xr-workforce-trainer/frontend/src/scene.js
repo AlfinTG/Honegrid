@@ -180,7 +180,7 @@ export function createPressScene(canvas, opts = {}) {
   if (ar) renderer.setClearColor(0x000000, 0);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.12;
+  renderer.toneMappingExposure = 1.3;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.xr.enabled = isTrain;
@@ -218,16 +218,18 @@ export function createPressScene(canvas, opts = {}) {
   if (!ar) {
     const pmrem = new THREE.PMREMGenerator(renderer);
     new RGBELoader().load('/textures/machine_shop_01.hdr', (tex) => {
+      console.log('HDRI loaded, size:', tex.image.width, 'x', tex.image.height);
       const envRT = pmrem.fromEquirectangular(tex);
       scene.environment = envRT.texture;
+      console.log('scene.environment set:', !!scene.environment);
       tex.dispose();
       pmrem.dispose();
-    });
+    }, undefined, (err) => { console.error('HDRI FAILED:', err); });
   }
 
   // ---- lights ----
   // no hemisphere fill - HDRI provides ambient; single strong key for shadow
-  const key = new THREE.DirectionalLight(0xfff1dc, ar ? 6.0 : 6.5);
+  const key = new THREE.DirectionalLight(0xfff1dc, ar ? 8.0 : 9.0);
   key.position.set(-4.0, 8, 4.5);
   key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048);
@@ -254,23 +256,61 @@ export function createPressScene(canvas, opts = {}) {
 
   // ---- real PBR textures (Polyhaven CC0) - loaded before any material that uses them ----
   const texLoader = new THREE.TextureLoader();
-  function loadTex(path, rx, ry) { const t = texLoader.load(path); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.colorSpace = THREE.SRGBColorSpace; return t; }
-  function loadTexL(path, rx, ry) { const t = texLoader.load(path); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); return t; }
-  const paintedDiff = loadTex('/textures/metal_plate_diff.jpg', 1.5, 1.5);
+  let texLoaded = 0;
+  // load a diffuse texture and tint it toward a target colour while keeping the grain (luminance variation)
+  function loadTintedTex(path, targetHex, rx, ry) {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    const tex = new THREE.Texture();
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(rx, ry); tex.colorSpace = THREE.SRGBColorSpace;
+    img.onload = () => {
+      const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+      const ctx = c.getContext('2d'); ctx.drawImage(img, 0, 0);
+      const d = ctx.getImageData(0, 0, c.width, c.height); const px = d.data;
+      const tr = (targetHex >> 16) & 0xff, tg = (targetHex >> 8) & 0xff, tb = targetHex & 0xff;
+      for (let i = 0; i < px.length; i += 4) {
+        const lum = (px[i] * 0.299 + px[i+1] * 0.587 + px[i+2] * 0.114) / 255;
+        px[i] = Math.round(tr * lum * 1.4); px[i+1] = Math.round(tg * lum * 1.4); px[i+2] = Math.round(tb * lum * 1.4);
+        if (px[i] > 255) px[i] = 255; if (px[i+1] > 255) px[i+1] = 255; if (px[i+2] > 255) px[i+2] = 255;
+      }
+      ctx.putImageData(d, 0, 0);
+      tex.image = c; tex.needsUpdate = true;
+    };
+    img.onerror = (e) => { console.error('texture FAILED:', path, e); };
+    img.src = path;
+    return tex;
+  }
+  function loadTex(path, rx, ry) {
+    const t = texLoader.load(path,
+      undefined,
+      undefined,
+      (err) => { console.error('texture FAILED:', path, err); }
+    );
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.colorSpace = THREE.SRGBColorSpace; return t;
+  }
+  function loadTexL(path, rx, ry) {
+    const t = texLoader.load(path,
+      undefined,
+      undefined,
+      (err) => { console.error('texture FAILED:', path, err); }
+    );
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); return t;
+  }
+  const paintedDiff = loadTintedTex('/textures/metal_plate_diff.jpg', 0x5a6570, 1.5, 1.5);
   const paintedNor = loadTexL('/textures/metal_plate_nor.jpg', 1.5, 1.5);
   const paintedRough = loadTexL('/textures/metal_plate_rough.jpg', 1.5, 1.5);
   const paintedMetal = loadTexL('/textures/metal_plate_metal.jpg', 1.5, 1.5);
-  const steelDiff = loadTex('/textures/metal_plate_02_diff.jpg', 2, 2);
+  const steelDiff = loadTintedTex('/textures/metal_plate_02_diff.jpg', 0xb0b8c0, 2, 2);
   const steelNor = loadTexL('/textures/metal_plate_02_nor.jpg', 2, 2);
   const steelRough = loadTexL('/textures/metal_plate_02_rough.jpg', 2, 2);
   const steelMetal = loadTexL('/textures/metal_plate_02_metal.jpg', 2, 2);
-  const rustDiff = loadTex('/textures/rust_coarse_diff.jpg', 1, 1);
+  const rustDiff = loadTintedTex('/textures/rust_coarse_diff.jpg', 0x8a5a3a, 1, 1);
   const rustNor = loadTexL('/textures/rust_coarse_nor.jpg', 1, 1);
   const rustRough = loadTexL('/textures/rust_coarse_rough.jpg', 1, 1);
-  const floorDiff = loadTex('/textures/concrete_diff.jpg', 4, 4);
+  const floorDiff = loadTintedTex('/textures/concrete_diff.jpg', 0x888888, 4, 4);
   const floorNor = loadTexL('/textures/concrete_nor.jpg', 4, 4);
   const floorRough = loadTexL('/textures/concrete_rough.jpg', 4, 4);
-  const rubberDiff = loadTex('/textures/rubber_diff.jpg', 3, 3);
+  const rubberDiff = loadTintedTex('/textures/rubber_diff.jpg', 0x1a1a1a, 3, 3);
   const rubberNor = loadTexL('/textures/rubber_nor.jpg', 3, 3);
   const rubberRough = loadTexL('/textures/rubber_rough.jpg', 3, 3);
 
@@ -300,18 +340,22 @@ export function createPressScene(canvas, opts = {}) {
   }
 
   // ---- materials (dark industrial slate grey) ----
-  const steelDark = mat(0x46525c, { metalness: 0.15, roughness: 0.6, map: paintedDiff, normalMap: paintedNor, roughnessMap: paintedRough, metalnessMap: paintedMetal });
-  const steelMid = mat(0x505c68, { metalness: 0.15, roughness: 0.55, map: paintedDiff, normalMap: paintedNor, roughnessMap: paintedRough, metalnessMap: paintedMetal });
-  const steelLight = mat(0xb0b8c0, { metalness: 0.85, roughness: 0.3, map: steelDiff, normalMap: steelNor, roughnessMap: steelRough, metalnessMap: steelMetal });
-  const oiledSteel = mat(0x8890a0, { metalness: 0.85, roughness: 0.35, map: steelDiff, normalMap: steelNor, roughnessMap: steelRough, metalnessMap: steelMetal });
-  const amberPaint = mat(0x5a6570, { metalness: 0.15, roughness: 0.6, map: paintedDiff, normalMap: paintedNor, roughnessMap: paintedRough, metalnessMap: paintedMetal });
-  const rubber = mat(0x1a1a1a, { metalness: 0.05, roughness: 0.95, map: rubberDiff, normalMap: rubberNor, roughnessMap: rubberRough });
-  const rust = mat(0x5a4a3a, { metalness: 0.3, roughness: 0.85, map: rustDiff, normalMap: rustNor, roughnessMap: rustRough });
+  // slate grey body: use normal/roughness/metalness maps for surface detail, but control colour with base colour (diffuse map is too dark/brown)
+  // base colour set to white so the tinted diffuse map provides the full colour
+  const steelDark = mat(0xffffff, { metalness: 0.15, roughness: 0.6, map: paintedDiff, normalMap: paintedNor, roughnessMap: paintedRough, metalnessMap: paintedMetal });
+  const steelMid = mat(0xffffff, { metalness: 0.15, roughness: 0.55, map: paintedDiff, normalMap: paintedNor, roughnessMap: paintedRough, metalnessMap: paintedMetal });
+  const steelLight = mat(0xffffff, { metalness: 0.85, roughness: 0.3, map: steelDiff, normalMap: steelNor, roughnessMap: steelRough, metalnessMap: steelMetal });
+  const oiledSteel = mat(0xffffff, { metalness: 0.85, roughness: 0.35, map: steelDiff, normalMap: steelNor, roughnessMap: steelRough, metalnessMap: steelMetal });
+  const amberPaint = mat(0xffffff, { metalness: 0.15, roughness: 0.6, map: paintedDiff, normalMap: paintedNor, roughnessMap: paintedRough, metalnessMap: paintedMetal });
+  const rubber = mat(0xffffff, { metalness: 0.05, roughness: 0.95, map: rubberDiff, normalMap: rubberNor, roughnessMap: rubberRough });
+  const rust = mat(0xffffff, { metalness: 0.3, roughness: 0.85, map: rustDiff, normalMap: rustNor, roughnessMap: rustRough });
   const cream = mat(0xe4dccb, { metalness: 0.05, roughness: 0.92 });
   const yellow = mat(0xd9a441, { metalness: 0.3, roughness: 0.5 });
-  const redPaint = mat(0x9a1a1a, { metalness: 0.2, roughness: 0.55, map: paintedDiff, normalMap: paintedNor, roughnessMap: paintedRough, metalnessMap: paintedMetal });
+  const redPaintDiff = loadTintedTex('/textures/metal_plate_diff.jpg', 0x9a1a1a, 1.5, 1.5);
+  const redPaint = mat(0xffffff, { metalness: 0.2, roughness: 0.55, map: redPaintDiff, normalMap: paintedNor, roughnessMap: paintedRough, metalnessMap: paintedMetal });
   const blackMatte = mat(0x1a1a1a, { metalness: 0.1, roughness: 0.85 });
-  const yellowPowder = mat(0xd9a441, { metalness: 0.2, roughness: 0.45, map: paintedDiff, normalMap: paintedNor, roughnessMap: paintedRough, metalnessMap: paintedMetal });
+  const yellowPowderDiff = loadTintedTex('/textures/metal_plate_diff.jpg', 0xd9a441, 1.5, 1.5);
+  const yellowPowder = mat(0xffffff, { metalness: 0.2, roughness: 0.45, map: yellowPowderDiff, normalMap: paintedNor, roughnessMap: paintedRough, metalnessMap: paintedMetal });
 
   const arScale = 1;
   // ---- press machine: real C-frame power press, ~100 ton (Rajesh RCP-100T spec) ----
