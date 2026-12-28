@@ -30,11 +30,11 @@ function paintTexture(baseHex) {
     ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
   }
   // grime in recesses and corners
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < 60; i++) {
     const x = Math.random() * S, y = Math.random() * S;
-    const r = 8 + Math.random() * 16;
+    const r = 10 + Math.random() * 20;
     const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-    g.addColorStop(0, 'rgba(20,18,12,0.18)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    g.addColorStop(0, 'rgba(15,12,8,0.35)'); g.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
   }
   // vertical wear streaks where hands grab
@@ -49,11 +49,11 @@ function paintTexture(baseHex) {
     ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + (Math.random()-0.5)*8, S); ctx.stroke();
   }
   // fine scratches
-  for (let i = 0; i < 200; i++) {
+  for (let i = 0; i < 400; i++) {
     const x1 = Math.random() * S, y1 = Math.random() * S;
-    const len = 4 + Math.random() * 12;
+    const len = 4 + Math.random() * 16;
     const ang = Math.random() * Math.PI;
-    ctx.strokeStyle = Math.random() < 0.5 ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.09)';
+    ctx.strokeStyle = Math.random() < 0.5 ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.15)';
     ctx.lineWidth = 0.5;
     ctx.beginPath(); ctx.moveTo(x1, y1);
     ctx.lineTo(x1 + Math.cos(ang)*len, y1 + Math.sin(ang)*len); ctx.stroke();
