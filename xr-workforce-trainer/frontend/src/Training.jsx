@@ -82,6 +82,22 @@ export default function Training({ navigate }) {
   useEffect(() => {
     let alive = true;
     const saved = localStorage.getItem(STORAGE_KEY);
+    const arTest = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('arTest') === '1';
+    if (arTest) {
+      setDrillMode('ar');
+      // auto-start a session for the AR test route
+      (async () => {
+        try {
+          const d = await api.createSession({ name: 'AR Test', employeeId: '', plant: 'Press Shop 2 · Indore' });
+          localStorage.setItem(STORAGE_KEY, d.sessionId);
+          beginRun(d.sessionId, d.trainee, d.plan, 1, true);
+        } catch (e) {
+          setError(e.message || 'Could not start the session.');
+          setPhase('form');
+        }
+      })();
+      return undefined;
+    }
     if (!saved) {
       setPhase('form');
       return undefined;
@@ -123,7 +139,6 @@ export default function Training({ navigate }) {
         onPlaced: () => setArPlaced(true),
       });
       sceneRef.current = ctrl;
-      window.__xwtScene = ctrl;
       ctrl.resetRound(planRef.current);
     } catch (e) {
       setError('3D view could not start on this device. Use a browser with WebGL enabled.');
@@ -131,11 +146,10 @@ export default function Training({ navigate }) {
     }
     return () => {
       sceneRef.current = null;
-      if (window.__xwtScene === ctrl) window.__xwtScene = null;
       if (ctrl) ctrl.dispose();
       if (vrRef.current) vrRef.current.innerHTML = '';
     };
-  }, [phase]);
+  }, [phase, drillMode]);
 
   // round timer
   useEffect(() => {
@@ -178,13 +192,13 @@ export default function Training({ navigate }) {
     const action = { step: id, at, hint: usedHint };
     const expected = STEP_IDS.find((s) => !prev.some((a) => a.step === s));
 
-    // critical: power on before the four pre-start steps are done
-    if (id === 'power') {
-      const missing = ['isolate', 'inspect', 'guard', 'gloves'].filter((s) => !prev.some((a) => a.step === s));
+    // critical: a moving part tested before isolation
+    if (['flywheel', 'twohand', 'footpedal'].includes(id)) {
+      const missing = ['isolate'].filter((s) => !prev.some((a) => a.step === s));
       if (missing.length > 0) {
         actionsRef.current = [...prev, action];
         if (sceneRef.current) {
-          sceneRef.current.markDone('power');
+          sceneRef.current.markDone(id);
           sceneRef.current.lock();
         }
         hintArmedRef.current = false;
@@ -329,7 +343,7 @@ export default function Training({ navigate }) {
           <div className="form-card">
             <h1 className="display form-title">New trainee.</h1>
             <p className="lead">
-              {TASK.title}. The worker performs 5 steps in 3D. The system grades the run, adapts the next round and
+              {TASK.title}. The worker performs 8 steps in 3D. The system grades the run, adapts the next round and
               produces the competency report.
             </p>
             <div className="field">
@@ -398,7 +412,6 @@ export default function Training({ navigate }) {
         <Logo onClick={exit} />
         <div className="train-meta">
           <span className="mono">{trainee ? trainee.name : ''}</span>
-          <span className="train-chip">Round {roundNo}</span>
           <span className="train-chip amber">{modeInfo.label}</span>
         </div>
         <button className="btn line small" onClick={exit}>Exit</button>
@@ -418,44 +431,14 @@ export default function Training({ navigate }) {
 
         {phase === 'run' && (
           <>
-            {arMode ? (
-              <aside className="ar-strip" onClick={() => setArExpanded((v) => !v)}>
-                <span className="ar-strip-current">{expected ? STEP_MAP[expected].short : 'Done'}{hintText ? ` — ${hintText}` : ''}</span>
-                <span className="ar-strip-steps">
-                  {TASK.steps.map((s, i) => (
-                    <span key={s.id} className={`ar-strip-step ${done.includes(s.id) ? 'is-done' : s.id === expected ? 'is-next' : ''}`}>{done.includes(s.id) ? '✓' : i + 1}</span>
-                  ))}
-                </span>
-                <span className="mono" style={{ fontSize: 11, color: 'var(--mute)' }}>tap to expand</span>
-              </aside>
-            ) : (
-            <aside className="hud-panel">
-              <div className="hud-mode mono">Round {roundNo} · {modeInfo.label}</div>
-              <h2 className="hud-title">{TASK.title}</h2>
-              <p className="hud-msg">{plan ? plan.message : ''}</p>
-              {plan && plan.showChecklist !== false ? (
-                <ol className="checklist">
-                  {TASK.steps.map((s, i) => {
-                    const isDone = done.includes(s.id);
-                    const isNext = s.id === expected;
-                    const isFocus = plan.hintSteps && plan.hintSteps.includes(s.id);
-                    return (
-                      <li key={s.id} className={`check ${isDone ? 'is-done' : ''} ${isNext ? 'is-next' : ''} ${isFocus && !isDone ? 'is-focus' : ''}`}>
-                        <span className="check-dot">{isDone ? '✓' : i + 1}</span>
-                        <span className="check-name">{s.short}</span>
-                        {isFocus && !isDone && <span className="check-focus">focus</span>}
-                      </li>
-                    );
-                  })}
-                </ol>
-              ) : (
-                <div className="challenge-box">
-                  <span className="challenge-count mono">{done.length} / {TASK.steps.length} steps</span>
-                  <p>Labels are hidden. Click the right parts in the right order from memory.</p>
-                </div>
-              )}
+            <aside className="ar-strip" onClick={() => setArExpanded((v) => !v)}>
+              <span className="ar-strip-current">{expected ? STEP_MAP[expected].short : 'Done'}{hintText ? ` — ${hintText}` : ''}</span>
+              <span className="ar-strip-steps">
+                {TASK.steps.map((s, i) => (
+                  <span key={s.id} className={`ar-strip-step ${done.includes(s.id) ? 'is-done' : s.id === expected ? 'is-next' : ''}`}>{done.includes(s.id) ? '✓' : i + 1}</span>
+                ))}
+              </span>
             </aside>
-            )}
 
             {toast && <div className={`toast toast-${toast.kind}`} role="status">{toast.text}</div>}
 
@@ -476,19 +459,7 @@ export default function Training({ navigate }) {
               </div>
             )}
 
-            {!criticalAlert && !arMode && (
-              <div className="dock train-dock">
-                {allowHints && expected && (
-                  <button className="dock-btn primary" onClick={revealHint} disabled={hintArmed}>
-                    {hintArmed || autoHint ? 'Hint shown' : 'Show hint'}
-                  </button>
-                )}
-                <div className={`dock-timer mono ${overTime ? 'over' : ''}`}>
-                  {fmtMs(elapsed)}{timeLimit ? ` / ${timeLimit}s` : ''}
-                </div>
-                <div className="vr-slot" ref={vrRef} />
-              </div>
-            )}
+            <div className="vr-slot" ref={vrRef} style={{ position: 'absolute', bottom: 8, right: 8, zIndex: 6 }} />
 
             {hintText && !criticalAlert && !arMode && (
               <div className="hint-bubble" role="note">

@@ -494,3 +494,24 @@ h1, h2, h3, p, ul, ol { margin: 0; }
   .coach-list li { background: #fff; border-color: #cfd6dd; border-left-color: #8a5a00; color: #111; break-inside: avoid; }
   .coach-tag.ai { background: #f4e3c8; border-color: #8a5a00; color: #111; }
 }
+
+/* drill mode picker */
+.mode-picker { display: flex; flex-direction: column; gap: 8px; }
+.mode-opt {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 10px 12px;
+  border: 1px solid rgba(255,255,255,0.18);
+  border-radius: 8px;
+  background: rgba(255,255,255,0.06);
+  color: #e8ecf2;
+  cursor: pointer;
+  font: inherit;
+}
+.mode-opt strong { display: block; color: #ffffff; font-weight: 700; }
+.mode-opt span { display: block; color: #b8c0cc; font-size: 12px; margin-top: 2px; }
+.mode-opt.is-active {
+  border-color: var(--amber, #f2a03d);
+  background: rgba(242,160,61,0.12);
+}

@@ -82,6 +82,7 @@ export default function Report({ id, navigate }) {
             <p className="report-meta mono">
               {data.trainee.employeeId} · {data.trainee.plant} · {data.task.title}
             </p>
+            <p className="muted">Honegrid checks the operator on this machine and decides if he is ready to run it.</p>
             <p className="report-date mono">Issued {fmtDate(data.createdAt)}</p>
           </div>
           <div className="report-verdict" style={{ borderColor: ringColor }}>

@@ -6,11 +6,14 @@ const TASK = {
   id: 'press-precheck',
   title: 'Power press — pre-start safety check',
   steps: [
-    { id: 'isolate', label: 'Switch isolator OFF', short: 'Isolate', skill: 'Energy isolation' },
-    { id: 'inspect', label: 'Inspect pins and springs', short: 'Inspect', skill: 'Pre-start inspection' },
-    { id: 'guard', label: 'Close and lock the guard', short: 'Guard', skill: 'Machine guarding' },
-    { id: 'gloves', label: 'Put on safety gloves', short: 'Gloves', skill: 'PPE' },
-    { id: 'power', label: 'Release E-stop and power ON', short: 'Power on', skill: 'Safe start' },
+    { id: 'isolate', label: 'Switch isolator OFF (lock off)', short: 'Isolate', skill: 'Energy isolation' },
+    { id: 'visual', label: 'Visual check of parts and leaks', short: 'Visual', skill: 'Pre-start inspection' },
+    { id: 'flywheel', label: 'Turn flywheel by hand, check free motion', short: 'Flywheel', skill: 'Pre-start inspection' },
+    { id: 'guard', label: 'Close and lock the mesh guard', short: 'Guard', skill: 'Machine guarding' },
+    { id: 'twohand', label: 'Test the two-hand control', short: 'Two-hand', skill: 'Safety device test' },
+    { id: 'footpedal', label: 'Test the foot pedal guard', short: 'Foot pedal', skill: 'Safety device test' },
+    { id: 'oil', label: 'Check oil and lubrication points', short: 'Oil', skill: 'Maintenance check' },
+    { id: 'estop', label: 'Test the emergency stop', short: 'E-stop', skill: 'Safety device test' },
   ],
 };
 const STEP_IDS = TASK.steps.map((s) => s.id);
@@ -43,11 +46,10 @@ function gradeRound(actions, durationMs) {
     hintUsed[a.step] = a.hint;
     timeAt[a.step] = a.at;
 
-    if (a.step === 'power' && !critical) {
-      const missingPrereq = ['isolate', 'inspect', 'guard', 'gloves'].filter((s) => !status[s]);
-      if (missingPrereq.length > 0) {
+    if (['flywheel', 'twohand', 'footpedal'].includes(a.step) && !critical) {
+      if (!status['isolate']) {
         critical = true;
-        criticalStep = 'power';
+        criticalStep = a.step;
       }
     }
     if (a.step === expected) {
@@ -119,7 +121,7 @@ function gradeRound(actions, durationMs) {
     weakSteps,
     stepResults,
     errors: [
-      ...(critical ? [{ type: 'critical', step: 'power', text: 'Power ON attempted before the machine was isolated, inspected, guarded and gloved.' }] : []),
+      ...(critical ? [{ type: 'critical', step: criticalStep || 'flywheel', text: 'A moving part (flywheel / two-hand / foot pedal) was tested before the machine was isolated and locked off.' }] : []),
       ...outOfOrderSteps.map((s) => ({ type: 'sequence', step: s.id, text: `"${s.short}" was done before an earlier step.` })),
       ...missedSteps.map((s) => ({ type: 'missed', step: s.id, text: `"${s.short}" was skipped.` })),
     ],
@@ -146,12 +148,12 @@ function planForNextRound(roundNo, lastResult) {
     return {
       round: nextRound,
       mode: 'targeted',
-      focus: STEP_IDS.filter((s) => s !== 'power').concat('power'),
-      hintSteps: ['power', ...weak.filter((s) => s !== 'power')],
+      focus: STEP_IDS.filter((s) => s !== 'flywheel').concat('flywheel'),
+      hintSteps: ['flywheel', ...weak.filter((s) => s !== 'flywheel')],
       showChecklist: true,
       timeLimitSec: null,
       title: 'Targeted retry',
-      message: 'Power was switched on too early. This round re-teaches the order: isolate, inspect, guard, gloves, then power.',
+      message: 'A moving part was touched before isolation. This round re-teaches the order: isolate first, then every check.',
     };
   }
   if (weak.length === 0) {
@@ -212,27 +214,28 @@ async function ensureSchema(env) {
 async function seedSamples(env) {
   const row = await env.DB.prepare('SELECT COUNT(*) AS n FROM reports').first();
   if (row && row.n > 0) return;
+  const S = (step, at, hint) => ({ step, at, hint: !!hint });
   const samples = [
     {
       name: 'Ravi Patel', employeeId: 'PP-1042', plant: 'Press Shop 2 · Indore', daysAgo: 4,
       runs: [
-        { actions: [ { step: 'inspect', at: 5200 }, { step: 'isolate', at: 9800 }, { step: 'guard', at: 17600 }, { step: 'gloves', at: 24100, hint: true }, { step: 'power', at: 31200 } ], durationMs: 33000, mode: 'guided' },
-        { actions: [ { step: 'isolate', at: 3900 }, { step: 'inspect', at: 11200 }, { step: 'guard', at: 16400 }, { step: 'gloves', at: 20800 }, { step: 'power', at: 27100 } ], durationMs: 28400, mode: 'targeted' },
-        { actions: [ { step: 'isolate', at: 3100 }, { step: 'inspect', at: 8900 }, { step: 'guard', at: 13900 }, { step: 'gloves', at: 18200 }, { step: 'power', at: 23400 } ], durationMs: 24600, mode: 'challenge' },
+        { actions: [ S('isolate', 3100), S('visual', 8900), S('flywheel', 13900), S('guard', 18200), S('twohand', 22400), S('footpedal', 26100), S('oil', 29800), S('estop', 33500) ], durationMs: 36000, mode: 'guided' },
+        { actions: [ S('isolate', 2800), S('visual', 8100), S('flywheel', 12900), S('guard', 17100), S('twohand', 21000), S('footpedal', 24600), S('oil', 28000), S('estop', 31200) ], durationMs: 33500, mode: 'targeted' },
+        { actions: [ S('isolate', 2600), S('visual', 7400), S('flywheel', 11800), S('guard', 15900), S('twohand', 19600), S('footpedal', 22900), S('oil', 26000), S('estop', 28900) ], durationMs: 31000, mode: 'challenge' },
       ],
     },
     {
       name: 'Sunita Verma', employeeId: 'PP-1057', plant: 'Press Shop 2 · Indore', daysAgo: 2,
       runs: [
-        { actions: [ { step: 'isolate', at: 6100 }, { step: 'guard', at: 12400 }, { step: 'gloves', at: 18900 }, { step: 'power', at: 26500 }, { step: 'inspect', at: 34100 } ], durationMs: 36200, mode: 'guided' },
-        { actions: [ { step: 'isolate', at: 4200 }, { step: 'inspect', at: 10700, hint: true }, { step: 'guard', at: 16900 }, { step: 'gloves', at: 22300 }, { step: 'power', at: 29100 } ], durationMs: 30400, mode: 'targeted' },
+        { actions: [ S('isolate', 6100), S('guard', 12400), S('twohand', 18900), S('estop', 26500), S('visual', 34100), S('flywheel', 40200), S('footpedal', 46000), S('oil', 51500, true) ], durationMs: 54000, mode: 'guided' },
+        { actions: [ S('isolate', 4200), S('visual', 10700, true), S('guard', 16900), S('twohand', 22300), S('footpedal', 27100), S('flywheel', 31800), S('oil', 36000), S('estop', 40100) ], durationMs: 42500, mode: 'targeted' },
       ],
     },
     {
       name: 'Mohit Yadav', employeeId: 'PP-1061', plant: 'Press Shop 1 · Pithampur', daysAgo: 1,
       runs: [
-        { actions: [ { step: 'gloves', at: 4800 }, { step: 'power', at: 9600 }, { step: 'isolate', at: 15200 }, { step: 'guard', at: 21100 } ], durationMs: 23600, mode: 'guided' },
-        { actions: [ { step: 'isolate', at: 5100 }, { step: 'inspect', at: 11600, hint: true }, { step: 'guard', at: 18200, hint: true }, { step: 'gloves', at: 24500 }, { step: 'power', at: 31800 } ], durationMs: 33100, mode: 'targeted' },
+        { actions: [ S('flywheel', 4800), S('isolate', 15200), S('guard', 21100) ], durationMs: 23600, mode: 'guided' },
+        { actions: [ S('isolate', 5100), S('visual', 11600, true), S('guard', 18200, true), S('twohand', 24500), S('footpedal', 29800), S('flywheel', 34200), S('oil', 38500), S('estop', 42800) ], durationMs: 45000, mode: 'targeted' },
       ],
     },
   ];
@@ -307,7 +310,7 @@ function buildReportSnapshot({ trainee, task, history, plan, createdAt }) {
       return 'Move to the next machine task: safe operating cycle. Re-check this drill every 30 days.';
     }
     const weak = steps.filter((s) => s.status !== 'correct').map((s) => s.short);
-    if (finalResult.critical) return 'Supervisor-led repeat of step order: isolate, inspect, guard, gloves, power. Do not run the press unsupervised.';
+    if (finalResult.critical) return 'Supervisor-led repeat: isolate first, then every check. Do not run the press unsupervised.';
     if (weak.length) return `Repeat the adapted drill for: ${weak.join(', ')}.`;
     return 'Repeat one clean guided round with the supervisor watching.';
   })();
@@ -370,7 +373,7 @@ function ruleBasedCoach(snap) {
   const weakLabels = finalSteps.filter((s) => s.status !== 'correct').map((s) => s.label);
   const weakSkills = snap.weakSkills || [];
   if (snap.critical) {
-    actions.push('Start the next shift with a supervised repeat of the full order: isolate, inspect, guard, gloves, then power.');
+    actions.push('Start the next shift with a supervised repeat of the full order: isolate, then visual, flywheel, guard, two-hand, foot pedal, oil, E-stop.');
   }
   if (weakLabels.length > 0) {
     actions.push(`Run the adapted drill on ${weakLabels.slice(0, 3).join(', ')} with hints on before the worker starts the press.`);
@@ -382,7 +385,7 @@ function ruleBasedCoach(snap) {
     actions.push(`Coach ${weakSkills.slice(0, 2).join(' and ')} at the press today: check the step, then record one clean supervised run.`);
   }
   const fillers = [
-    'Before each shift, watch one full pre-start check and tick the five steps on the paper checklist.',
+    'Before each shift, watch one full pre-start check and tick all eight steps on the paper checklist.',
     'After one week, repeat this drill and compare the score and errors with this report.',
     'Ask the worker to say the five steps aloud before touching the isolator on the next shift.',
   ];

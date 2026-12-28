@@ -81,9 +81,9 @@ export default function Landing({ navigate }) {
               Safe<br />on day<br />one<span className="amber">.</span>
             </h1>
             <p className="hero-sub">
-              Honegrid turns a power press pre-start check into a browser XR drill. The worker runs five steps in 3D.
-              The system catches every miss, adapts the next round to their weak steps, and hands over a finished
-              competency report.
+              Honegrid checks the operator on this machine and decides if he is ready to run it. The worker runs the real
+              pre-start safety check of a 100-ton C-frame power press in 3D. The system catches every miss, adapts the
+              next round to weak steps, and hands over a finished competency report.
             </p>
             <p className="hero-meta mono">Readiness, proven · WebXR · laptop, phone and headset browser · no install</p>
           </div>

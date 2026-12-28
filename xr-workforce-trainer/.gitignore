@@ -3,3 +3,4 @@ tools/.wrangler/
 .dev.vars
 *.log
 .DS_Store
+frontend/dist/
