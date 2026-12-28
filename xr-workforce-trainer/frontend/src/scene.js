@@ -748,8 +748,8 @@ export function createPressScene(canvas, opts = {}) {
     const center = box.getCenter(new THREE.Vector3());
     const size = box.getSize(new THREE.Vector3());
     const target = center.clone();
-    target.y = center.y + Math.min(0.2, size.y * 0.1);
-    const eyeY = target.y + Math.max(0.6, size.y * 0.3);
+    target.y = center.y + Math.min(0.15, size.y * 0.08);
+    const eyeY = target.y + Math.max(0.8, size.y * 0.4);
     const corners = [];
     for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z of [box.min.z, box.max.z]) corners.push(new THREE.Vector3(x, y, z));
     pressFrameCorners = corners;
@@ -763,8 +763,8 @@ export function createPressScene(canvas, opts = {}) {
       const proj = new THREE.Matrix4().multiplyMatrices(tmpCam.projectionMatrix, tmpCam.matrixWorldInverse);
       for (const c of corners) {
         const v = c.clone().applyMatrix4(proj);
-        if (v.x < -0.9 || v.x > 0.9) return false;
-        if (v.y < -0.75 || v.y > 0.75) return false;
+        if (v.x < -0.88 || v.x > 0.88) return false;
+        if (v.y < -0.85 || v.y > 0.9) return false;
       }
       return true;
     }

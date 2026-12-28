@@ -73,8 +73,8 @@ export function createGenericScene(canvas, opts = {}) {
   const _corners = [];
   for (const x of [_box.min.x, _box.max.x]) for (const y of [_box.min.y, _box.max.y]) for (const z of [_box.min.z, _box.max.z]) _corners.push(new THREE.Vector3(x, y, z));
   const _target = _center.clone();
-  _target.y = _center.y + Math.min(0.2, _size.y * 0.1);
-  const EYE_Y = _target.y + Math.max(0.6, _size.y * 0.3);
+  _target.y = _center.y + Math.min(0.15, _size.y * 0.08);
+  const EYE_Y = _target.y + Math.max(0.8, _size.y * 0.4);
   let _userMoved = false;
   function _fitDistance(aspect) {
     const tmpCam = new THREE.PerspectiveCamera(70, aspect, 0.1, 80);
@@ -88,8 +88,8 @@ export function createGenericScene(canvas, opts = {}) {
       for (const c of _corners) {
         const v = c.clone().applyMatrix4(proj);
         const nx = v.x, ny = v.y;
-        if (nx < -0.9 || nx > 0.9) return false;
-        if (ny < -0.75 || ny > 0.75) return false;
+        if (nx < -0.94 || nx > 0.94) return false;
+        if (ny < -0.85 || ny > 0.9) return false;
       }
       return true;
     }

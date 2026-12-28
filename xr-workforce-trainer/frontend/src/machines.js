@@ -126,7 +126,7 @@ export function buildMoulderModel(mats) {
   const { steelDark, steelMid, steelLight, painted } = mats;
   const rubber = mats.rubber || painted;
   const heaterMat = new THREE.MeshStandardMaterial({ color: 0xb84a2a, metalness: 0.3, roughness: 0.6, emissive: 0x3a1208, emissiveIntensity: 0.15 });
-  const guardMat = new THREE.MeshStandardMaterial({ color: 0xd9a441, metalness: 0.1, roughness: 0.4, transparent: true, opacity: 0.22, depthWrite: false });
+  const guardMat = new THREE.MeshStandardMaterial({ color: 0xd9a441, metalness: 0.1, roughness: 0.4, transparent: true, opacity: 0.12, depthWrite: false });
   const safetyMat = new THREE.MeshStandardMaterial({ color: 0xd9a441, metalness: 0.2, roughness: 0.5 });
   const g = new THREE.Group();
   // heavy base, sized to the machine footprint
@@ -134,12 +134,12 @@ export function buildMoulderModel(mats) {
   g.add(box(2.7, 0.08, 1.1, steelMid, 0, 0.04, 0));
   g.add(box(2.4, 0.06, 0.9, steelMid, 0, 0.46, 0));
   // clamp unit: fixed platen
-  g.add(box(0.22, 1.15, 0.9, steelMid, -0.6, 1.0, 0));
+  g.add(box(0.22, 1.3, 0.9, steelMid, -0.6, 1.08, 0));
   // moving platen
-  g.add(box(0.22, 1.05, 0.85, steelMid, 0.3, 0.95, 0));
+  g.add(box(0.22, 1.2, 0.85, steelMid, 0.3, 1.03, 0));
   // mould halves (visible through guard)
-  g.add(box(0.28, 0.55, 0.72, steelLight, -0.22, 0.95, 0));
-  g.add(box(0.28, 0.55, 0.72, steelLight, 0.12, 0.95, 0));
+  g.add(box(0.28, 0.7, 0.72, steelLight, -0.22, 1.03, 0));
+  g.add(box(0.28, 0.7, 0.72, steelLight, 0.12, 1.03, 0));
   g.add(box(0.03, 0.55, 0.74, steelDark, -0.05, 0.95, 0));
   // four tie bars
   for (const [ty, tz] of [[0.42, 0.28], [0.42, -0.28], [1.32, 0.28], [1.32, -0.28]]) {
