@@ -47,6 +47,6 @@ One entry per loop turn. Score is a strict hackathon judge score out of 10.
 - **Biggest gap against IND-03:** Moulder was too small and its clamp unit was hidden behind an opaque yellow panel.
 - **Change:** Rebuilt the moulder at full size (about 1.7 m tall and 4 m long) on a heavy base with a transparent tinted safety gate over the mould area, large tie bars, a rear clamping cylinder with toggle guard, a hopper with a visible throat and cone, a barrel with heater bands and nozzle, a carriage on linear guides, and an operator-height control panel with an E-stop. Tested landing, machines, moulder, instructor and a moulder run to report `SDJ9BRYT1`; no dead ends found in those pages.
 - **Verified:** Desktop screenshot shows the injection moulder with a visible transparent guard and the report page renders for `SDJ9BRYT1`; no console errors; build passes; bundle `index-EpuR57RO.js`.
-- **Commit:** pending
+- **Commit:** de7a872
 - **Bundle:** `index-EpuR57RO.js`
 - **Unproven:** True 390 px captures of the new moulder and the phone-width layout; real-phone AR placement, hit-test and anchors.
