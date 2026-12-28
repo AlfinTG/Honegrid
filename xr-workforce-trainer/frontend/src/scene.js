@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { VRButton } from 'three/addons/webxr/VRButton.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { STEP_MAP, STEP_IDS } from './task.js';
 
 const AMBER = 0x6f7a84; // painted cast-iron slate grey (industrial, mid tone)
@@ -11,25 +12,91 @@ function mat(color, opts = {}) {
   return new THREE.MeshStandardMaterial({ color, metalness: 0.65, roughness: 0.45, ...opts });
 }
 
-// subtle painted-metal canvas texture for cast-iron surfaces
+// detailed painted-metal canvas texture for cast-iron surfaces
 function paintTexture(baseHex) {
-  const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+  const S = 512;
+  const c = document.createElement('canvas'); c.width = S; c.height = S;
   const ctx = c.getContext('2d');
   const hex = '#' + baseHex.toString(16).padStart(6, '0');
-  ctx.fillStyle = hex; ctx.fillRect(0, 0, 256, 256);
-  // speckle
-  for (let i = 0; i < 6000; i++) {
-    const v = Math.random();
-    ctx.fillStyle = v < 0.5 ? 'rgba(0,0,0,0.08)' : 'rgba(255,255,255,0.06)';
-    ctx.fillRect(Math.random() * 256, Math.random() * 256, 1, 1);
+  ctx.fillStyle = hex; ctx.fillRect(0, 0, S, S);
+  // base colour variation - subtle mottling
+  for (let i = 0; i < 200; i++) {
+    const x = Math.random() * S, y = Math.random() * S;
+    const r = 20 + Math.random() * 40;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    const v = (Math.random() - 0.5) * 0.12;
+    const col = v < 0 ? 'rgba(0,0,0,' + Math.abs(v) + ')' : 'rgba(255,255,255,' + v + ')';
+    g.addColorStop(0, col); g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
   }
-  // wear streaks
-  for (let i = 0; i < 12; i++) {
-    ctx.strokeStyle = 'rgba(255,255,255,0.05)'; ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.moveTo(Math.random()*256, 0); ctx.lineTo(Math.random()*256, 256); ctx.stroke();
+  // grime in recesses and corners
+  for (let i = 0; i < 40; i++) {
+    const x = Math.random() * S, y = Math.random() * S;
+    const r = 8 + Math.random() * 16;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, 'rgba(20,18,12,0.18)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  // vertical wear streaks where hands grab
+  for (let i = 0; i < 18; i++) {
+    const x = Math.random() * S;
+    const grad = ctx.createLinearGradient(x, 0, x, S);
+    grad.addColorStop(0, 'rgba(255,255,255,0)');
+    grad.addColorStop(0.3, 'rgba(255,255,255,0.06)');
+    grad.addColorStop(0.7, 'rgba(255,255,255,0.04)');
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.strokeStyle = grad; ctx.lineWidth = 1 + Math.random() * 2;
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + (Math.random()-0.5)*8, S); ctx.stroke();
+  }
+  // fine scratches
+  for (let i = 0; i < 200; i++) {
+    const x1 = Math.random() * S, y1 = Math.random() * S;
+    const len = 4 + Math.random() * 12;
+    const ang = Math.random() * Math.PI;
+    ctx.strokeStyle = Math.random() < 0.5 ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.09)';
+    ctx.lineWidth = 0.5;
+    ctx.beginPath(); ctx.moveTo(x1, y1);
+    ctx.lineTo(x1 + Math.cos(ang)*len, y1 + Math.sin(ang)*len); ctx.stroke();
+  }
+  // oil staining (dark spots)
+  for (let i = 0; i < 15; i++) {
+    const x = Math.random() * S, y = Math.random() * S;
+    const r = 10 + Math.random() * 20;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, 'rgba(30,25,15,0.22)'); g.addColorStop(0.6, 'rgba(30,25,15,0.08)');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  // dust on horizontal surfaces (light speckle)
+  for (let i = 0; i < 3000; i++) {
+    ctx.fillStyle = 'rgba(200,195,180,0.06)';
+    ctx.fillRect(Math.random() * S, Math.random() * S, 1, 1);
   }
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(2, 2);
+  return t;
+}
+
+// procedural normal map for painted surfaces (orange-peel feel)
+function normalTexture() {
+  const S = 256;
+  const c = document.createElement('canvas'); c.width = S; c.height = S;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = 'rgb(128,128,255)'; ctx.fillRect(0, 0, S, S);
+  for (let i = 0; i < 4000; i++) {
+    const x = Math.random() * S, y = Math.random() * S;
+    const r = 1 + Math.random() * 3;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, 'rgba(140,140,255,0.4)'); g.addColorStop(1, 'rgba(128,128,255,0)');
+    ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  for (let i = 0; i < 2000; i++) {
+    const x = Math.random() * S, y = Math.random() * S;
+    ctx.fillStyle = Math.random() < 0.5 ? 'rgba(100,100,255,0.3)' : 'rgba(156,156,255,0.3)';
+    ctx.fillRect(x, y, 1, 1);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(4, 4);
   return t;
 }
 
@@ -126,30 +193,48 @@ export function createPressScene(canvas, opts = {}) {
   }
 
   const camera = new THREE.PerspectiveCamera(ar ? 70 : 70, 1, 0.1, 80);
-  // standing distance so the 3.05 m press fits vertically with 0.45 m air above
-  const vfovRad = (camera.fov * Math.PI) / 180;
-  const standDist = Math.max((3.05 + 0.45) / (2 * Math.tan(vfovRad / 2)), 3.5);
-  window.__honegridStandDist = standDist; // for the round report
+  // standing distance from the real bounding box (1.85 w x 3.05 h, plus flywheel)
+  // span includes isolator (left) and flywheel (right): 3.1 m wide, 3.05 m tall
+  const PRESS_SPAN_W = 3.1;
+  const PRESS_SPAN_H = 3.05;
+  function framingDist(aspect) {
+    const vfov = (70 * Math.PI) / 180;
+    const hfov = 2 * Math.atan(Math.tan(vfov / 2) * Math.max(0.1, aspect));
+    const dv = (PRESS_SPAN_H / 2) / Math.tan(vfov / 2);
+    const dh = (PRESS_SPAN_W / 2) / Math.tan(hfov / 2);
+    return Math.max(dv, dh) * 1.10; // 10% margin
+  }
+  const standDist = framingDist(1);
+  window.__honegridStandDist = standDist;
   if (ar) camera.position.set(0, 1.5, 0);
-  else camera.position.set(1.6, 1.5, standDist);
+  else camera.position.set(0, 1.55, framingDist(1));
 
   const rig = new THREE.Group();
   rig.add(camera);
   scene.add(rig);
 
+  // environment map for metal reflections
+  if (!ar) {
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const envScene = new RoomEnvironment();
+    const envRT = pmrem.fromScene(envScene, 0.04);
+    scene.environment = envRT.texture;
+    pmrem.dispose();
+  }
+
   // ---- lights ----
-  scene.add(new THREE.HemisphereLight(0xcfe0f5, 0x2a2418, ar ? 1.2 : 1.4));
-  const key = new THREE.DirectionalLight(0xfff1dc, ar ? 4.2 : 4.8);
-  key.position.set(-6.0, 10, 5.5);
+  scene.add(new THREE.HemisphereLight(0xcfe0f5, 0x2a2418, ar ? 0.8 : 1.0));
+  const key = new THREE.DirectionalLight(0xfff1dc, ar ? 5.0 : 5.5);
+  key.position.set(-4.0, 8, 4.5);
   key.castShadow = true;
-  key.shadow.mapSize.set(1024, 1024);
-  key.shadow.camera.left = -7; key.shadow.camera.right = 7;
-  key.shadow.camera.top = 7; key.shadow.camera.bottom = -7;
-  key.shadow.camera.near = 1; key.shadow.camera.far = 26;
-  key.shadow.bias = -0.0004;
+  key.shadow.mapSize.set(2048, 2048);
+  key.shadow.camera.left = -4; key.shadow.camera.right = 4;
+  key.shadow.camera.top = 4; key.shadow.camera.bottom = -4;
+  key.shadow.camera.near = 1; key.shadow.camera.far = 20;
+  key.shadow.bias = -0.0005;
   scene.add(key);
-  const rim = new THREE.DirectionalLight(0xcfe0f5, 0.9);
-  rim.position.set(-6, 4.5, -5);
+  const rim = new THREE.DirectionalLight(0xcfe0f5, 1.2);
+  rim.position.set(5, 4, -4);
   scene.add(rim);
   // fill light inside the C so the die and bolster stay readable
   const fill = new THREE.PointLight(0xfff1dc, ar ? 3.2 : 3.8, 6, 2);
@@ -190,15 +275,19 @@ export function createPressScene(canvas, opts = {}) {
   }
 
   // ---- materials ----
-  const steelDark = mat(0x5a6570, { metalness: 0.25, roughness: 0.65, map: paintTexture(0x5a6570) });
-  const steelMid = mat(0x6f7a84, { metalness: 0.25, roughness: 0.6, map: paintTexture(0x6f7a84) });
-  const steelLight = mat(0xc8ccd2, { metalness: 0.7, roughness: 0.25 }); // bare machined steel, satin
+  // painted cast iron: slate grey with blue-green tint, roughness 0.55-0.7, metalness 0.15
+  const steelDark = mat(0x556068, { metalness: 0.15, roughness: 0.65, map: paintTexture(0x556068), normalMap: normalTexture(), normalScale: new THREE.Vector2(0.6, 0.6) });
+  const steelMid = mat(0x6a7580, { metalness: 0.15, roughness: 0.6, map: paintTexture(0x6a7580), normalMap: normalTexture(), normalScale: new THREE.Vector2(0.6, 0.6) });
+  const steelLight = mat(0xc8ccd2, { metalness: 0.85, roughness: 0.25 }); // bare machined steel, satin
   const oiledSteel = mat(0x4a5058, { metalness: 0.85, roughness: 0.35 }); // dark oiled steel for die and pitman
-  const amberPaint = mat(AMBER, { metalness: 0.35, roughness: 0.45 });
-  const rubber = mat(0x0d0e10, { metalness: 0.1, roughness: 0.9 });
+  const amberPaint = mat(0x6f7a84, { metalness: 0.15, roughness: 0.6, map: paintTexture(0x6f7a84), normalMap: normalTexture(), normalScale: new THREE.Vector2(0.6, 0.6) });
+  const rubber = mat(0x0d0e10, { metalness: 0.05, roughness: 0.95 });
   const rust = mat(0x7a4a2a, { metalness: 0.4, roughness: 0.85 });
   const cream = mat(0xe4dccb, { metalness: 0.05, roughness: 0.92 });
   const yellow = mat(0xd9a441, { metalness: 0.3, roughness: 0.5 });
+  const redPaint = mat(0x9a1a1a, { metalness: 0.2, roughness: 0.55, map: paintTexture(0x9a1a1a) });
+  const blackMatte = mat(0x1a1a1a, { metalness: 0.1, roughness: 0.85 });
+  const yellowPowder = mat(0xd9a441, { metalness: 0.2, roughness: 0.45, map: paintTexture(0xd9a441) });
 
   const arScale = 1;
   // ---- press machine: real C-frame power press, ~100 ton (Rajesh RCP-100T spec) ----
@@ -212,6 +301,12 @@ export function createPressScene(canvas, opts = {}) {
   // base / plinth
   press.add(box(1.85, 0.12, 1.825, steelDark, 0, 0.06, 0));
   press.add(box(1.95, 0.04, 1.9, steelMid, 0, 0.02, 0));
+  // bolt heads on base plate
+  for (const [bx, bz] of [[-0.8, -0.8], [-0.8, 0.0], [-0.8, 0.8], [0.0, -0.8], [0.0, 0.8], [0.8, -0.8], [0.8, 0.0], [0.8, 0.8]]) {
+    const bb = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.05, 12), steelLight);
+    bb.rotation.x = Math.PI / 2; bb.position.set(bx, 0.12, bz);
+    press.add(bb);
+  }
   // legs
   for (const [lx, lz] of [[-0.75, -0.7], [0.75, -0.7], [-0.75, 0.7], [0.75, 0.7]]) {
     press.add(box(0.18, 0.55, 0.18, steelDark, lx, 0.34, lz));
@@ -246,6 +341,19 @@ export function createPressScene(canvas, opts = {}) {
     lug.rotation.x = Math.PI / 2; lug.position.set(sx, 3.32, 0.1);
     press.add(lug);
   }
+  // bolt heads around crown top plate
+  for (const [bx, bz] of [[-0.75, -0.55], [-0.75, 0.0], [-0.75, 0.55], [0.0, -0.55], [0.0, 0.55], [0.75, -0.55], [0.75, 0.0], [0.75, 0.55]]) {
+    const bh = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.04, 12), steelLight);
+    bh.rotation.x = Math.PI / 2; bh.position.set(bx, 3.3, bz);
+    press.add(bh);
+  }
+  // ribbed stiffeners on C-frame side columns
+  for (const sx of [-0.72, 0.72]) {
+    for (let i = 0; i < 4; i++) {
+      const rib = box(0.04, 0.08, 1.4, steelDark, sx + (sx < 0 ? -0.23 : 0.23), 0.9 + i * 0.5, -0.1);
+      press.add(rib);
+    }
+  }
   // ram / slide (rectangular slide with die block bolted under)
   const ram = box(0.85, 0.62, 0.7, steelMid, 0, 1.95, 0.18);
   press.add(ram);
@@ -262,6 +370,8 @@ export function createPressScene(canvas, opts = {}) {
   // die block + bolster plate
   press.add(box(1.0, 0.18, 0.85, steelLight, 0, 0.62, 0.2));
   press.add(box(0.72, 0.12, 0.58, oiledSteel, 0, 0.78, 0.2));
+  // upper die half (attached to ram)
+  press.add(box(0.72, 0.1, 0.58, oiledSteel, 0, 1.62, 0.2));
   // workpiece
   press.add(box(0.48, 0.03, 0.36, mat(0xc9ccd1, { metalness: 0.95, roughness: 0.2 }), 0, 0.86, 0.2));
   // pins & springs (inspect target)
@@ -287,10 +397,14 @@ export function createPressScene(canvas, opts = {}) {
   hub.rotation.z = Math.PI / 2;
   flywheelGroup.add(hub);
   for (let i = 0; i < 6; i++) {
-    const spoke = box(0.28, 0.05, 0.85, steelDark, 0, 0, 0);
+    const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.04, 0.85), steelDark);
     spoke.rotation.x = (i * Math.PI) / 3;
     flywheelGroup.add(spoke);
   }
+  // flywheel rim (torus around the edge)
+  const flywheelRim = new THREE.Mesh(new THREE.TorusGeometry(0.508, 0.04, 12, 48), steelLight);
+  flywheelRim.rotation.z = Math.PI / 2;
+  flywheelGroup.add(flywheelRim);
   // hub guard (open cage around the hub)
   const hubGuard = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.02, 8, 24), steelMid);
   hubGuard.rotation.z = Math.PI / 2;
@@ -311,13 +425,41 @@ export function createPressScene(canvas, opts = {}) {
   warnCanvas.width = 512; warnCanvas.height = 96;
   const wctx = warnCanvas.getContext('2d');
   wctx.fillStyle = '#d92b1c'; wctx.fillRect(0, 0, 512, 96);
+  wctx.strokeStyle = '#ffffff'; wctx.lineWidth = 4; wctx.strokeRect(4, 4, 504, 88);
   wctx.fillStyle = '#ffffff'; wctx.font = '700 34px Inter, Arial'; wctx.textAlign = 'center'; wctx.textBaseline = 'middle';
   wctx.fillText('DANGER · ROTATING PARTS', 256, 48);
   const warnTex = new THREE.CanvasTexture(warnCanvas);
   const warnMat = new THREE.MeshBasicMaterial({ map: warnTex });
-  const warn = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.22), warnMat);
+  const warn = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.22, 0.04), warnMat);
   warn.position.set(0, 2.9, 0.74);
   press.add(warn);
+  // banner mounting brackets
+  for (const bx of [-0.5, 0.5]) {
+    press.add(box(0.04, 0.12, 0.08, steelLight, bx, 2.78, 0.74));
+  }
+  // bolts holding the banner
+  for (const bx of [-0.55, 0.55]) {
+    const wb = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.04, 8), steelLight);
+    wb.rotation.x = Math.PI / 2; wb.position.set(bx, 2.9, 0.76);
+    press.add(wb);
+  }
+  // yellow warning sticker with black border
+  const warnStickerCanvas = document.createElement('canvas');
+  warnStickerCanvas.width = 128; warnStickerCanvas.height = 128;
+  const wsc = warnStickerCanvas.getContext('2d');
+  wsc.fillStyle = '#d9a441'; wsc.fillRect(0, 0, 128, 128);
+  wsc.strokeStyle = '#1b1d21'; wsc.lineWidth = 6; wsc.strokeRect(3, 3, 122, 122);
+  wsc.fillStyle = '#1b1d21'; wsc.font = '700 16px Inter, Arial'; wsc.textAlign = 'center'; wsc.textBaseline = 'middle';
+  wsc.fillText('!', 64, 50);
+  wsc.fillText('CAUTION', 64, 80);
+  const warnStickerTex = new THREE.CanvasTexture(warnStickerCanvas);
+  const warnSticker = new THREE.Mesh(new THREE.PlaneGeometry(0.18, 0.18), new THREE.MeshBasicMaterial({ map: warnStickerTex }));
+  warnSticker.position.set(-0.5, 2.7, 0.78);
+  press.add(warnSticker);
+  const warnSticker2 = new THREE.Mesh(new THREE.PlaneGeometry(0.18, 0.18), new THREE.MeshBasicMaterial({ map: warnStickerTex }));
+  warnSticker2.position.set(0.5, 2.7, 0.78);
+  press.add(warnSticker2);
+
   // asset number plate
   const plateCanvas = document.createElement('canvas');
   plateCanvas.width = 256; plateCanvas.height = 64;
@@ -330,6 +472,12 @@ export function createPressScene(canvas, opts = {}) {
   const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.1), new THREE.MeshBasicMaterial({ map: plateTex }));
   plate.position.set(0.72, 2.4, 0.76);
   press.add(plate);
+  // screws on plate corners
+  for (const [sx, sy] of [[-0.17, 0.04], [0.17, 0.04], [-0.17, -0.04], [0.17, -0.04]]) {
+    const sc = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.02, 8), steelLight);
+    sc.rotation.x = Math.PI / 2; sc.position.set(0.72 + sx, 2.4 + sy, 0.77);
+    press.add(sc);
+  }
   // lubrication point (oil)
   const oilPoint = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.06, 16), mat(0x1b1d21, { metalness: 0.4, roughness: 0.4 }));
   oilPoint.rotation.x = Math.PI / 2; oilPoint.position.set(-0.72, 1.1, 0.76);
@@ -343,6 +491,15 @@ export function createPressScene(canvas, opts = {}) {
   press.add(footPedalGroup);
   footPedalGroup.add(box(0.5, 0.04, 0.35, steelMid, 0, 0.08, 0));
   footPedalGroup.add(box(0.55, 0.06, 0.4, steelDark, 0, 0.02, 0));
+  // ribbed top on pedal
+  for (let i = -4; i <= 4; i++) {
+    footPedalGroup.add(box(0.02, 0.015, 0.35, steelLight, i * 0.055, 0.105, 0));
+  }
+  // cable from pedal to cabinet
+  const pedalCable = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 1.8, 8), rubber);
+  pedalCable.position.set(0.3, 0.1, 0.6);
+  pedalCable.rotation.z = 0.4; pedalCable.rotation.x = 0.3;
+  scene.add(pedalCable);
   const hazardCanvas = document.createElement('canvas'); hazardCanvas.width = 128; hazardCanvas.height = 32;
   const hctx = hazardCanvas.getContext('2d');
   for (let i = 0; i < 8; i++) { hctx.fillStyle = i % 2 === 0 ? '#d9a441' : '#1b1d21'; hctx.fillRect(i * 16, 0, 16, 32); }
@@ -371,6 +528,19 @@ export function createPressScene(canvas, opts = {}) {
   guardPivot.add(box(0.07, 1.16, 0.07, amberPaint, -0.72, -0.56, 0));
   guardPivot.add(box(0.07, 1.16, 0.07, amberPaint, 0.72, -0.56, 0));
   for (let i = 1; i < 4; i++) guardPivot.add(box(0.03, 1.08, 0.03, amberPaint, -0.72 + i * 0.36, -0.56, 0));
+  // hinge at top of guard
+  for (const sx of [-0.6, 0.6]) {
+    const hinge = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.12, 12), steelLight);
+    hinge.rotation.z = Math.PI / 2; hinge.position.set(sx, 0.0, 0.04);
+    guardPivot.add(hinge);
+  }
+  // latch at bottom
+  const latch = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.06, 0.08), steelLight);
+  latch.position.set(0, -1.18, 0.04);
+  guardPivot.add(latch);
+  const latchHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.1, 8), steelLight);
+  latchHandle.rotation.z = Math.PI / 2; latchHandle.position.set(0, -1.18, 0.1);
+  guardPivot.add(latchHandle);
   guardPivot.rotation.x = -1.42; // open
 
   // ---- isolator post (left) ----
@@ -429,6 +599,22 @@ export function createPressScene(canvas, opts = {}) {
   const thRight = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.06, 20), new THREE.MeshStandardMaterial({ color: 0x3a1512, emissive: 0x000000, emissiveIntensity: 0, roughness: 0.3 }));
   thRight.rotation.x = Math.PI / 2; thRight.position.set(0.15, 0.92, 0.33);
   ctrlPost.add(thRight);
+
+  // hydraulic hose from cabinet to ram (rubber black)
+  const hose = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.6, 12), rubber);
+  hose.position.set(0.5, 1.2, 0.4);
+  hose.rotation.z = 0.3; hose.rotation.x = 0.2;
+  scene.add(hose);
+  // cable glands on cabinet (small cylinders)
+  for (const [gx, gy] of [[-0.25, 0.3], [0.0, 0.3], [0.25, 0.3]]) {
+    const gland = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.04, 8), steelLight);
+    gland.rotation.x = Math.PI / 2; gland.position.set(gx, gy, 0.25);
+    ctrlPost.add(gland);
+  }
+  // conduit down the back of the press
+  const conduit = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.5, 8), rubber);
+  conduit.position.set(0, 1.5, -0.95);
+  press.add(conduit);
 
   // ---- glove stand (left) ----
   const stand = new THREE.Group();
@@ -508,27 +694,27 @@ export function createPressScene(canvas, opts = {}) {
   }
   const FRAME_TARGET = new THREE.Vector3(0, 1.525, 0);
   const FRAME_DIR = new THREE.Vector3(1.6, -0.025, 2.0).normalize();
-  // AR portrait distance: fit 2.8 m span (press + isolator + cabinet) with 8% margin
+  // AR distance: fit the whole press span (3.1 m wide x 3.05 m tall) with 10% margin
   function arStandDist() {
     const aspect = Math.max(0.1, camera.aspect);
-    const halfVFOV = (70 / 2) * Math.PI / 180;
-    const hFOV = 2 * Math.atan(Math.tan(halfVFOV) * aspect);
-    const halfHFOV = hFOV / 2;
-    const halfWidth = 1.4; // half of 2.8 m span
-    const dist = halfWidth / Math.tan(halfHFOV);
-    return Math.max(dist, standDist);
+    const vfov = (70 * Math.PI) / 180;
+    const hfov = 2 * Math.atan(Math.tan(vfov / 2) * aspect);
+    const dv = (PRESS_SPAN_H / 2) / Math.tan(vfov / 2);
+    const dh = (PRESS_SPAN_W / 2) / Math.tan(hfov / 2);
+    return Math.max(dv, dh) * 1.10;
   }
   let userMoved = false;
   function frameCamera() {
     if (!isTrain || ar) return;
     const aspect = Math.max(0.1, camera.aspect);
     const narrow = aspect < 0.85;
-    camera.fov = 70; // same vertical FOV as AR
+    camera.fov = 70;
     controls.minDistance = 1.0;
     controls.maxDistance = narrow ? 20 : 12;
     if (!userMoved) {
-      camera.position.set(0, 1.6, standDist);
-      controls.target.set(0, 1.5, 0);
+      const d = framingDist(aspect);
+      camera.position.set(0, 1.55, d);
+      controls.target.set(0, 1.525, 0);
     }
     camera.updateProjectionMatrix();
     controls.update();
@@ -550,7 +736,7 @@ export function createPressScene(canvas, opts = {}) {
     if (arTest && camYaw) {
       camera.rotation.y = -camYaw * (Math.PI / 180);
     } else {
-      camera.lookAt(0, 1.525, -standDist);
+      camera.lookAt(0, 1.525, -arStandDist());
     }
   }
 
