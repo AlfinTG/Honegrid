@@ -11,3 +11,12 @@ One entry per loop turn. Score is a strict hackathon judge score out of 10.
 - **Commit:** 83c272f
 - **Bundle:** `index-CN0Vm-9x.js`
 - **Unproven:** Real phone AR placement and touch steps; model realism for moulder and press brake; rubric weights are still fixed.
+## Round 2 — 29 Dec 2026
+
+- **Score:** 6/10
+- **Biggest gap against IND-03:** AR was a camera-texture overlay, not real AR, and no one could tell whether a phone supported it.
+- **Change:** Added a real WebXR immersive-ar path (hit-test reticle, tap-to-place, optional anchors, step selection after placement) in both scene builders, plus a Start AR button. Removed the fake camera AR path. Added a device readiness readout on /train?arTest=1 and an honest fallback message with reason when immersive-ar is unavailable.
+- **Verified:** Desktop Chrome shows readiness (WebXR present, immersive-ar No) and the fallback message "This device does not support immersive AR. Switched to 3D room view." after tapping Start AR. Live bundle `index-Kzu8780X.js` serves HTTP 200. All six machines still build.
+- **Commit:** pending
+- **Bundle:** `index-Kzu8780X.js`
+- **Unproven:** Actual placement, anchoring and step completion on a real phone; hit-test and anchors support on real devices; model realism for moulder and press brake.

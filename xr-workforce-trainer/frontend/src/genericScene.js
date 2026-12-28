@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { MACHINE_BUILDERS } from './machines.js';
+import { createARController } from './arWebXR.js';
 
 export function createGenericScene(canvas, opts = {}) {
   const mode = opts.mode || 'hero';
@@ -141,9 +142,35 @@ export function createGenericScene(canvas, opts = {}) {
       targets.push(hit);
       g.add(hit);
       g.userData = { id, hit, focus: false };
-      scene.add(g);
+      machineGroup.add(g);
       hotspots[id] = g;
     });
+  }
+
+  let arController = null;
+  if (ar) {
+    arController = createARController({
+      renderer, scene, camera, contentRoot: machineGroup, targets,
+      onAction: (id) => { if (opts.onAction) opts.onAction(id); },
+      onFallback: (note) => { if (opts.onArFallback) opts.onArFallback(note); },
+      onStatus: (s) => { if (s === 'placed' && opts.onPlaced) opts.onPlaced(); },
+    });
+    const btn = document.createElement('button');
+    btn.textContent = 'Start AR';
+    btn.style.position = 'absolute';
+    btn.style.bottom = '12px';
+    btn.style.left = '50%';
+    btn.style.transform = 'translateX(-50%)';
+    btn.style.zIndex = '8';
+    btn.style.padding = '10px 16px';
+    btn.style.borderRadius = '999px';
+    btn.style.border = '1px solid #f2a03d';
+    btn.style.background = 'rgba(14,26,36,0.85)';
+    btn.style.color = '#f2a03d';
+    btn.style.fontWeight = '600';
+    btn.style.cursor = 'pointer';
+    if (canvas.parentElement) canvas.parentElement.appendChild(btn);
+    btn.addEventListener('click', () => { arController.start(); });
   }
 
   let state = { locked: false };
@@ -153,19 +180,19 @@ export function createGenericScene(canvas, opts = {}) {
   function unlock() { state.locked = false; }
   function setPlan(p) { /* no-op */ }
   function dispose() {
+    renderer.setAnimationLoop(null);
     window.removeEventListener('resize', _frameCamera);
     _ro.disconnect();
     renderer.dispose();
   }
 
   // render loop
-  let raf;
-  function animate() {
-    raf = requestAnimationFrame(animate);
+  function animate(t, frame) {
+    if (arController) arController.update(frame);
     controls.update();
     renderer.render(scene, camera);
   }
-  animate();
+  renderer.setAnimationLoop(animate);
 
   // click handling
   const raycaster = new THREE.Raycaster();

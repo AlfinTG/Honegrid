@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { VRButton } from 'three/addons/webxr/VRButton.js';
+import { createARController } from './arWebXR.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { STEP_MAP, STEP_IDS } from './task.js';
@@ -705,7 +706,7 @@ export function createPressScene(canvas, opts = {}) {
       targets.push(hit);
       g.add(hit);
       g.userData = { id, hit, focus: false };
-      scene.add(g);
+      press.add(g);
       hotspots[id] = g;
     });
   }
@@ -773,6 +774,32 @@ export function createPressScene(canvas, opts = {}) {
   }
 
   // ---- tween state ----
+  let arController = null;
+  if (ar) {
+    arController = createARController({
+      renderer, scene, camera, contentRoot: press, targets,
+      onAction: (id) => { if (opts.onAction) opts.onAction(id); },
+      onFallback: (note) => { if (opts.onArFallback) opts.onArFallback(note); },
+      onStatus: (st) => { if (st === 'placed' && opts.onPlaced) opts.onPlaced(); },
+    });
+    const btn = document.createElement('button');
+    btn.textContent = 'Start AR';
+    btn.style.position = 'absolute';
+    btn.style.bottom = '12px';
+    btn.style.left = '50%';
+    btn.style.transform = 'translateX(-50%)';
+    btn.style.zIndex = '8';
+    btn.style.padding = '10px 16px';
+    btn.style.borderRadius = '999px';
+    btn.style.border = '1px solid #f2a03d';
+    btn.style.background = 'rgba(14,26,36,0.85)';
+    btn.style.color = '#f2a03d';
+    btn.style.fontWeight = '600';
+    btn.style.cursor = 'pointer';
+    if (canvas.parentElement) canvas.parentElement.appendChild(btn);
+    btn.addEventListener('click', () => { arController.start(); });
+  }
+
   const state = { powered: false, locked: false, placed: false };
   const tweens = [];
   function tween(obj, prop, to, ms = 520) {
@@ -941,7 +968,7 @@ export function createPressScene(canvas, opts = {}) {
     canvas.parentElement.appendChild(handCanvas);
   }
 
-  if (ar) {
+  if (ar && false) {
     if (arTest) {
       // test mode: use office photo as background
       const bg = document.createElement('div');
@@ -1058,7 +1085,8 @@ export function createPressScene(canvas, opts = {}) {
   const clock = new THREE.Clock();
   let spin = 0;
   let dwell = {}; // stepId -> accumulated ms
-  renderer.setAnimationLoop(() => {
+  renderer.setAnimationLoop((xrTime, frame) => {
+    if (arController) arController.update(frame);
     const dt = Math.min(clock.getDelta(), 0.05);
     const t = clock.elapsedTime;
 

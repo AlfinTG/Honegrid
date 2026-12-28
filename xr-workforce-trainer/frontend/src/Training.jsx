@@ -20,6 +20,7 @@ export default function Training({ navigate }) {
   const [drillMode, setDrillMode] = useState(typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('arTest') === '1' ? 'ar' : 'firstperson'); // ar | firstperson
   const [arMode, setArMode] = useState(false);
   const [arFallbackNote, setArFallbackNote] = useState('');
+  const [arReadiness, setArReadiness] = useState(null);
   const [arPlaced, setArPlaced] = useState(false);
   const [handStatus, setHandStatus] = useState('');
   const [arExpanded, setArExpanded] = useState(false);
@@ -93,6 +94,19 @@ export default function Training({ navigate }) {
     const arTest = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('arTest') === '1';
     if (arTest) {
       setDrillMode('ar');
+      (async () => {
+        try {
+          const secure = !!window.isSecureContext;
+          const xrPresent = !!navigator.xr;
+          let immersiveAr = false;
+          if (xrPresent) {
+            try { immersiveAr = await navigator.xr.isSessionSupported('immersive-ar'); } catch (e) { immersiveAr = false; }
+          }
+          setArReadiness({ secure, xrPresent, immersiveAr, hitTest: immersiveAr, anchors: immersiveAr });
+        } catch (e) {
+          setArReadiness({ secure: !!window.isSecureContext, xrPresent: !!navigator.xr, immersiveAr: false, hitTest: false, anchors: false });
+        }
+      })();
       // auto-start a session for the AR test route
       (async () => {
         try {
@@ -444,6 +458,16 @@ export default function Training({ navigate }) {
         <canvas ref={canvasRef} className="scene-canvas" aria-label="Interactive 3D power press" />
         {arMode && !arPlaced && (
           <div className="ar-place-hint">Point the phone at the floor, then tap once to place the machine.</div>
+        )}
+        {arMode && arReadiness && (
+          <div className="ar-readiness" style={{ position: 'absolute', top: 60, left: 12, zIndex: 7, background: 'rgba(14,26,36,0.85)', color: '#e8edf2', padding: '10px 12px', borderRadius: 10, fontSize: 12, lineHeight: 1.6, border: '1px solid #2b4053' }}>
+            <div style={{ fontWeight: 700, marginBottom: 4 }}>Device readiness</div>
+            <div>Secure context: {arReadiness.secure ? 'Yes' : 'No'}</div>
+            <div>WebXR (navigator.xr): {arReadiness.xrPresent ? 'Yes' : 'No'}</div>
+            <div>immersive-ar: {arReadiness.immersiveAr ? 'Yes' : 'No'}</div>
+            <div>Hit-test: {arReadiness.hitTest ? 'Yes' : 'No'}</div>
+            <div>Anchors: {arReadiness.anchors ? 'Yes' : 'No'}</div>
+          </div>
         )}
         {arFallbackNote && (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('arTest') === '1') && <div className="ar-fallback-note">{arFallbackNote}</div>}
         {handStatus && <div className="ar-fallback-note">{handStatus}</div>}
