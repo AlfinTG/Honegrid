@@ -206,7 +206,8 @@ export default function Training({ navigate }) {
     const at = Math.round(performance.now() - startedRef.current);
     const usedHint = hintArmedRef.current && hintStepRef.current === id;
     const action = { step: id, at, hint: usedHint };
-    const expected = STEP_IDS.find((s) => !prev.some((a) => a.step === s));
+    const order = (planRef.current && Array.isArray(planRef.current.stepOrder) && planRef.current.stepOrder.length) ? planRef.current.stepOrder : STEP_IDS;
+    const expected = order.find((s) => !prev.some((a) => a.step === s));
 
     // critical: any step before isolation (only for machines that have isolate)
     if (id !== 'isolate' && STEP_IDS.includes('isolate')) {
@@ -323,7 +324,8 @@ export default function Training({ navigate }) {
     navigate('/');
   }
 
-  const expected = STEP_IDS.find((s) => !done.includes(s));
+  const stepOrder = (plan && Array.isArray(plan.stepOrder) && plan.stepOrder.length) ? plan.stepOrder : STEP_IDS;
+  const expected = stepOrder.find((s) => !done.includes(s));
   const allowHints = plan && plan.showChecklist !== false;
   const autoHint = plan && plan.hintSteps && expected && plan.hintSteps.includes(expected);
   const hintText = expected && (autoHint || hintArmed) ? STEP_MAP[expected].hint : null;

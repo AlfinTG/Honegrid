@@ -103,6 +103,7 @@ export default function Report({ id, navigate }) {
             <div><span className="fact-val">{fmtMs(data.totalDurationMs)}</span><span className="fact-lab">Total practice time</span></div>
             <div><span className="fact-val">{data.hintsUsed}</span><span className="fact-lab">Hints used, final round</span></div>
             <div><span className="fact-val">{data.critical ? 'Yes' : 'No'}</span><span className="fact-lab">Critical safety violation, final round</span></div>
+            <div><span className="fact-val">{data.repeatedCritical ? 'Yes' : 'No'}</span><span className="fact-lab">Critical errors repeated across rounds</span></div>
           </div>
         </section>
 
@@ -168,6 +169,7 @@ export default function Report({ id, navigate }) {
 
         <section className="report-sec">
           <h2 className="display sec-h">How the system adapted</h2>
+          {data.adaptedReason && <p className="table-note">{data.adaptedReason}</p>}
           <div className="adapt-log">
             {data.adaptationLog.map((a) => (
               <div className="alog-row" key={a.roundNo}>

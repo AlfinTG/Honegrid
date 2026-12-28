@@ -99,7 +99,7 @@ export default function Instructor({ navigate }) {
                   >
                     <span className="it-name">
                       {r.traineeName}
-                      <small className="mono">{r.employeeId}{r.isSample ? ' · sample' : ''}</small>
+                      <small className="mono">{r.machine} · {r.employeeId}{r.isSample ? ' · sample' : ''}{r.criticalRepeated ? ' · critical repeated' : ''}</small>
                     </span>
                     <span>{r.plant}</span>
                     <span><ReadinessChip readiness={r.readiness} /></span>

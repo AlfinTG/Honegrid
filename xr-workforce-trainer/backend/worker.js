@@ -172,8 +172,18 @@ function gradeRound(actions, durationMs, task) {
 }
 
 // ---------- adaptive engine ----------
-function planForNextRound(roundNo, lastResult) {
+// Adapts the next round to this worker and this machine. The plan is stored per session,
+// so two workers on the same machine get different drills after different mistakes.
+function planForNextRound(task, roundNo, lastResult, history) {
+  task = task || TASK;
+  const STEP_IDS = task.steps.map((s) => s.id);
+  const STEP_MAP = Object.fromEntries(task.steps.map((s) => [s.id, s]));
+  const stepOrder = STEP_IDS.slice();
   const nextRound = roundNo + 1;
+  const historyList = Array.isArray(history) ? history : [];
+  const criticalSoFar = historyList.filter((h) => h && h.result && h.result.critical).length + (lastResult && lastResult.critical ? 1 : 0);
+  const repeatedCritical = criticalSoFar >= 2;
+
   if (!lastResult) {
     return {
       round: 1,
@@ -184,22 +194,66 @@ function planForNextRound(roundNo, lastResult) {
       timeLimitSec: null,
       title: 'Guided run',
       message: 'Follow the checklist in order. Hints are available on every step.',
+      stepOrder,
+      hazardSteps: [],
+      replaySteps: [],
+      difficulty: 'guided',
+      adaptedReason: 'First round for this worker: all steps are guided.',
+      adaptation: {
+        reason: 'First round for this worker: all steps are guided.',
+        focus: [],
+        replaySteps: [],
+        difficulty: 'guided',
+        timeLimitSec: null,
+        hintSteps: [],
+        stepOrder,
+        hazardSteps: [],
+        repeatedCritical: false,
+      },
     };
   }
+
   const weak = lastResult.weakSteps || [];
+  const criticalStep = lastResult.criticalStep && STEP_MAP[lastResult.criticalStep] ? lastResult.criticalStep : null;
+
   if (lastResult.critical) {
+    const replaySteps = ['isolate', criticalStep].filter((s, i, a) => s && STEP_MAP[s] && a.indexOf(s) === i);
+    const hintSteps = Array.from(new Set([...replaySteps, ...weak]));
+    const reason = repeatedCritical
+      ? 'Critical safety error repeated: the worker tested a moving part before isolation again. This round re-teaches isolate first, with hints on the failed steps, and the supervisor must watch.'
+      : 'Critical safety error: a moving part was tested before isolation. This round re-teaches the safe order, with hints on the failed steps.';
     return {
       round: nextRound,
       mode: 'targeted',
-      focus: STEP_IDS.filter((s) => s !== 'flywheel').concat('flywheel'),
-      hintSteps: ['flywheel', ...weak.filter((s) => s !== 'flywheel')],
+      focus: replaySteps.length ? replaySteps : weak,
+      hintSteps,
       showChecklist: true,
       timeLimitSec: null,
-      title: 'Targeted retry',
-      message: 'A moving part was touched before isolation. This round re-teaches the order: isolate first, then every check.',
+      title: repeatedCritical ? 'Supervised replay' : 'Targeted retry',
+      message: repeatedCritical
+        ? 'Critical error repeated. Isolate first, then every check, with the supervisor watching.'
+        : 'A moving part was touched before isolation. This round re-teaches the order: isolate first, then every check.',
+      stepOrder,
+      hazardSteps: criticalStep ? [criticalStep] : [],
+      replaySteps,
+      difficulty: repeatedCritical ? 'supervised-replay' : 'guided-replay',
+      adaptedReason: reason,
+      adaptation: {
+        reason,
+        focus: replaySteps.length ? replaySteps : weak,
+        replaySteps,
+        difficulty: repeatedCritical ? 'supervised-replay' : 'guided-replay',
+        timeLimitSec: null,
+        hintSteps,
+        stepOrder,
+        hazardSteps: criticalStep ? [criticalStep] : [],
+        repeatedCritical,
+      },
     };
   }
+
   if (weak.length === 0) {
+    const reason = 'Clean round: no weak steps, so the next round becomes a timed mastery check with labels and hints off.';
     return {
       round: nextRound,
       mode: 'challenge',
@@ -209,17 +263,52 @@ function planForNextRound(roundNo, lastResult) {
       timeLimitSec: 90,
       title: 'Mastery check',
       message: 'Clean round. Hints and labels are off. Finish within 90 seconds to confirm the skill.',
+      stepOrder,
+      hazardSteps: [],
+      replaySteps: [],
+      difficulty: 'mastery',
+      adaptedReason: reason,
+      adaptation: {
+        reason,
+        focus: [],
+        replaySteps: [],
+        difficulty: 'mastery',
+        timeLimitSec: 90,
+        hintSteps: [],
+        stepOrder,
+        hazardSteps: [],
+        repeatedCritical: false,
+      },
     };
   }
+
+  const weakLabels = weak.map((w) => (STEP_MAP[w] ? STEP_MAP[w].short : w));
+  const reason = `Adapted to this worker: round ${roundNo} missed or hinted ${weakLabels.join(', ')}, so round ${nextRound} targets only those steps with hints on and a 120 second limit.`;
   return {
     round: nextRound,
     mode: 'targeted',
     focus: weak,
     hintSteps: weak,
     showChecklist: true,
-    timeLimitSec: null,
+    timeLimitSec: 120,
     title: 'Adapted run',
-    message: `This round focuses on: ${weak.map((w) => STEP_MAP[w].short).join(', ')}. Hints turn on for those steps only.`,
+    message: `This round focuses on: ${weakLabels.join(', ')}. Hints turn on for those steps only.`,
+    stepOrder,
+    hazardSteps: weak.filter((w) => (STEP_MAP[w] && /safety|guard/i.test(STEP_MAP[w].skill || ''))),
+    replaySteps: weak,
+    difficulty: 'adapted',
+    adaptedReason: reason,
+    adaptation: {
+      reason,
+      focus: weak,
+      replaySteps: weak,
+      difficulty: 'adapted',
+      timeLimitSec: 120,
+      hintSteps: weak,
+      stepOrder,
+      hazardSteps: weak.filter((w) => (STEP_MAP[w] && /safety|guard/i.test(STEP_MAP[w].skill || ''))),
+      repeatedCritical: false,
+    },
   };
 }
 
@@ -300,12 +389,12 @@ async function seedSamples(env) {
       prev = { roundNo, mode: run.mode, result, durationMs: run.durationMs };
     }
     await env.DB.prepare('INSERT INTO sessions (id,trainee_id,task_id,round,plan_json,status,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?)')
-      .bind(sId, tId, TASK.id, roundNo, JSON.stringify(planForNextRound(roundNo, prev.result)), 'completed', created, created).run();
+      .bind(sId, tId, TASK.id, roundNo, JSON.stringify(planForNextRound(TASK, roundNo, prev.result, s.runs.slice(0, roundNo).map((run, i) => ({ roundNo: i + 1, mode: run.mode, result: gradeRound(run.actions, run.durationMs) })))), 'completed', created, created).run();
     const snapshot = buildReportSnapshot({
       trainee: { name: s.name, employeeId: s.employeeId, plant: s.plant },
       task: TASK,
       history: s.runs.map((run, i) => ({ roundNo: i + 1, mode: run.mode, result: gradeRound(run.actions, run.durationMs), durationMs: run.durationMs })),
-      plan: planForNextRound(roundNo, prev.result),
+      plan: planForNextRound(TASK, roundNo, prev.result, s.runs.map((run, i) => ({ roundNo: i + 1, mode: run.mode, result: gradeRound(run.actions, run.durationMs), durationMs: run.durationMs }))),
     });
     const repId = 'S' + shortId().toUpperCase();
     await env.DB.prepare('INSERT INTO reports (id,session_id,trainee_id,trainee_name,employee_id,plant,readiness,score,critical,rounds,snapshot_json,is_sample,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,1,?)')
@@ -389,6 +478,8 @@ function buildReportSnapshot({ trainee, task, machine, history, plan, createdAt 
     trend,
     nextDrill,
     rubric,
+    adaptedReason: (plan && plan.adaptedReason) ? plan.adaptedReason : null,
+    repeatedCritical: history.filter((h) => h.result && h.result.critical).length >= 2,
     adaptationLog: history.map((h) => ({
       roundNo: h.roundNo,
       mode: h.mode,
@@ -540,7 +631,7 @@ async function createSession(env, body) {
   const tId = crypto.randomUUID();
   const sId = crypto.randomUUID();
   const ts = nowIso();
-  const plan = planForNextRound(0, null);
+  const plan = planForNextRound(task, 0, null);
   await env.DB.prepare('INSERT INTO trainees (id,name,employee_id,plant,is_sample,created_at) VALUES (?,?,?,?,0,?)')
     .bind(tId, name, employeeId, plant, ts).run();
   await env.DB.prepare('INSERT INTO sessions (id,trainee_id,task_id,round,plan_json,status,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?)')
@@ -599,7 +690,10 @@ async function submitRound(env, sessionId, body) {
   await env.DB.prepare('INSERT INTO rounds (id,session_id,trainee_id,round_no,mode,actions_json,result_json,duration_ms,created_at) VALUES (?,?,?,?,?,?,?,?,?)')
     .bind(roundId, sessionId, session.trainee_id, roundNo, currentPlan.mode || 'guided', JSON.stringify(body.actions || []), JSON.stringify(result), result.durationMs, ts).run();
 
-  const nextPlan = planForNextRound(roundNo, result);
+  const priorRounds = (await env.DB.prepare('SELECT round_no AS roundNo, mode, result_json FROM rounds WHERE session_id = ? ORDER BY round_no').bind(sessionId).all()).results
+    .map((r) => ({ roundNo: r.roundNo, mode: r.mode, result: JSON.parse(r.result_json) }))
+    .filter((r) => r.roundNo < roundNo);
+  const nextPlan = planForNextRound(task, roundNo, result, priorRounds);
   await env.DB.prepare('UPDATE sessions SET round = ?, plan_json = ?, updated_at = ? WHERE id = ?')
     .bind(roundNo, JSON.stringify(nextPlan), ts, sessionId).run();
 
@@ -665,6 +759,8 @@ async function instructorOverview(env) {
       isSample: !!r.is_sample, createdAt: r.created_at,
       weakSkills: snap.weakSkills || [], totalDurationMs: snap.totalDurationMs || 0,
       criticalEver: (snap.adaptationLog || []).some((a) => a.critical),
+      criticalRepeated: !!snap.repeatedCritical,
+      adaptedReason: snap.adaptedReason || null,
       aiSource: (snap.aiNote && snap.aiNote.source) || 'rule-based',
       machine: r.snapshot_json ? (JSON.parse(r.snapshot_json).machine || 'press') : 'press',
     };
