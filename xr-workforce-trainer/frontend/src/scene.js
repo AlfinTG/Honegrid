@@ -218,13 +218,12 @@ export function createPressScene(canvas, opts = {}) {
   if (!ar) {
     const pmrem = new THREE.PMREMGenerator(renderer);
     new RGBELoader().load('/textures/machine_shop_01.hdr', (tex) => {
-      console.log('HDRI loaded, size:', tex.image.width, 'x', tex.image.height);
       const envRT = pmrem.fromEquirectangular(tex);
       scene.environment = envRT.texture;
-      console.log('scene.environment set:', !!scene.environment);
+      scene.environmentIntensity = 0.2;
       tex.dispose();
       pmrem.dispose();
-    }, undefined, (err) => { console.error('HDRI FAILED:', err); });
+    });
   }
 
   // ---- lights ----
@@ -238,21 +237,10 @@ export function createPressScene(canvas, opts = {}) {
   key.shadow.camera.near = 1; key.shadow.camera.far = 20;
   key.shadow.bias = -0.0005;
   scene.add(key);
-  const rim = new THREE.DirectionalLight(0xcfe0f5, 1.2);
-  rim.position.set(5, 4, -4);
-  scene.add(rim);
-  // fill light inside the C so the die and bolster stay readable
-  const fill = new THREE.PointLight(0xfff1dc, ar ? 3.2 : 3.8, 6, 2);
-  fill.position.set(0, 1.4, 0.4);
+  // soft fill at 1/3 of key
+  const fill = new THREE.DirectionalLight(0xb8d4ff, ar ? 2.5 : 3.0);
+  fill.position.set(6, 4, -2);
   scene.add(fill);
-  // warm lamp near isolator
-  const warmLamp = new THREE.PointLight(0xffb86b, ar ? 0.8 : 1.1, 4, 2);
-  warmLamp.position.set(-1.9, 1.3, 0.6);
-  scene.add(warmLamp);
-  // cool fill from the right
-  const coolFill = new THREE.DirectionalLight(0xb8d4ff, 0.6);
-  coolFill.position.set(6, 4, -2);
-  scene.add(coolFill);
 
   // ---- real PBR textures (Polyhaven CC0) - loaded before any material that uses them ----
   const texLoader = new THREE.TextureLoader();
@@ -280,38 +268,7 @@ export function createPressScene(canvas, opts = {}) {
     img.src = path;
     return tex;
   }
-  function loadTex(path, rx, ry) {
-    const t = texLoader.load(path,
-      undefined,
-      undefined,
-      (err) => { console.error('texture FAILED:', path, err); }
-    );
-    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.colorSpace = THREE.SRGBColorSpace; return t;
-  }
-  function loadTexL(path, rx, ry) {
-    const t = texLoader.load(path,
-      undefined,
-      undefined,
-      (err) => { console.error('texture FAILED:', path, err); }
-    );
-    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); return t;
-  }
-  const paintedDiff = loadTintedTex('/textures/metal_plate_diff.jpg', 0x5a6570, 1.5, 1.5);
-  const paintedNor = loadTexL('/textures/metal_plate_nor.jpg', 1.5, 1.5);
-  const paintedRough = loadTexL('/textures/metal_plate_rough.jpg', 1.5, 1.5);
-  const paintedMetal = loadTexL('/textures/metal_plate_metal.jpg', 1.5, 1.5);
-  const steelDiff = loadTintedTex('/textures/metal_plate_02_diff.jpg', 0xb0b8c0, 2, 2);
-  const steelNor = loadTexL('/textures/metal_plate_02_nor.jpg', 2, 2);
-  const steelRough = loadTexL('/textures/metal_plate_02_rough.jpg', 2, 2);
-  const steelMetal = loadTexL('/textures/metal_plate_02_metal.jpg', 2, 2);
-  const rustDiff = loadTintedTex('/textures/rust_coarse_diff.jpg', 0x8a5a3a, 1, 1);
-  const rustNor = loadTexL('/textures/rust_coarse_nor.jpg', 1, 1);
-  const rustRough = loadTexL('/textures/rust_coarse_rough.jpg', 1, 1);
-
-  const floorDiff = loadTintedTex('/textures/metal_plate_diff.jpg', 0x888888, 4, 4);
-  const rubberDiff = loadTintedTex('/textures/rubber_diff.jpg', 0x1a1a1a, 3, 3);
-  const rubberNor = loadTexL('/textures/rubber_nor.jpg', 3, 3);
-  const rubberRough = loadTexL('/textures/rubber_rough.jpg', 3, 3);
+    const floorDiff = loadTintedTex('/textures/metal_plate_diff.jpg', 0x888888, 4, 4);
 
   // ---- floor (contact shadow in AR) ----
   let floor = null;
@@ -462,26 +419,20 @@ export function createPressScene(canvas, opts = {}) {
   const flywheelGroup = new THREE.Group();
   flywheelGroup.position.set(1.35, 2.35, -0.25);
   press.add(flywheelGroup);
-  const flywheel = new THREE.Mesh(new THREE.CylinderGeometry(0.508, 0.508, 0.26, 48), steelMid);
-  flywheel.rotation.z = Math.PI / 2;
-  flywheel.castShadow = true;
-  flywheelGroup.add(flywheel);
-  const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.3, 20), steelLight);
+  // real flywheel: solid rim, hub, 6 solid spokes
+  const flywheelMat = mat(0x5a6570, { metalness: 0.6, roughness: 0.35 });
+  const flywheelRim = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.1, 16, 48), flywheelMat);
+  flywheelRim.rotation.z = Math.PI / 2;
+  flywheelRim.castShadow = true;
+  flywheelGroup.add(flywheelRim);
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.25, 20), flywheelMat);
   hub.rotation.z = Math.PI / 2;
   flywheelGroup.add(hub);
   for (let i = 0; i < 6; i++) {
-    const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.04, 0.85), steelDark);
+    const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.4), flywheelMat);
     spoke.rotation.x = (i * Math.PI) / 3;
     flywheelGroup.add(spoke);
   }
-  // flywheel rim (torus around the edge)
-  const flywheelRim = new THREE.Mesh(new THREE.TorusGeometry(0.508, 0.04, 12, 48), steelLight);
-  flywheelRim.rotation.z = Math.PI / 2;
-  flywheelGroup.add(flywheelRim);
-  // flywheel guard: solid steel ring (was wireframe cage, removed for realism)
-  const hubGuard = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.04, 8, 32), steelMid);
-  hubGuard.rotation.x = Math.PI / 2;
-  flywheelGroup.add(hubGuard);
   // crankshaft behind flywheel
   const crank = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.9, 16), steelMid);
   crank.rotation.z = Math.PI / 2; crank.position.set(0.95, 2.35, -0.25);
