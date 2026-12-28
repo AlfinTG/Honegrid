@@ -530,7 +530,7 @@ export default function Training({ navigate }) {
                 />
                 <div className="sheet-hero-copy">
                   <ReadinessChip readiness={result.result.readiness} big />
-                  <p>{READINESS[result.result.readiness].line}</p>
+                  <p>{READINESS[result.result.readiness].line(machine.name)}</p>
                   <p className="mono sheet-facts">
                     Accuracy {result.result.accuracy}% · {fmtMs(result.result.durationMs)} · errors {result.result.errors.length}
                     {result.result.overTime ? ' · over time limit' : ''}

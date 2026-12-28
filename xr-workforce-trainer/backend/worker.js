@@ -405,6 +405,7 @@ async function seedSamples(env) {
 function buildReportSnapshot({ trainee, task, machine, history, plan, createdAt }) {
   const latest = history[history.length - 1];
   const finalResult = latest.result;
+  const machineName = (task.title || '').split(' — ')[0].trim() || machine || 'machine';
   // readiness prefers the latest round, but a critical error in the latest round blocks READY
   const readiness = finalResult.readiness;
   const first = history[0].result;
@@ -453,7 +454,7 @@ function buildReportSnapshot({ trainee, task, machine, history, plan, createdAt 
       return 'Move to the next machine task: safe operating cycle. Re-check this drill every 30 days.';
     }
     const weak = steps.filter((s) => s.status !== 'correct').map((s) => s.short);
-    if (finalResult.critical) return 'Supervisor-led repeat: isolate first, then every check. Do not run the press unsupervised.';
+    if (finalResult.critical) return `Supervisor-led repeat: isolate first, then every check. Do not run the ${machineName} unsupervised.`;
     if (weak.length) return `Repeat the adapted drill for: ${weak.join(', ')}.`;
     return 'Repeat one clean guided round with the supervisor watching.';
   })();
@@ -462,6 +463,7 @@ function buildReportSnapshot({ trainee, task, machine, history, plan, createdAt 
     reportId: null,
     createdAt: createdAt || nowIso(),
     machine: machine || task.id.split('-')[0],
+    machineName,
     task: { id: task.id, title: task.title, totalSteps: task.steps.length },
     trainee,
     readiness,
@@ -500,7 +502,7 @@ function buildReportSnapshot({ trainee, task, machine, history, plan, createdAt 
 // The note is only written when GEMINI_API_KEY is set on the Worker; otherwise the rule-based
 // guidance below is used and the report says that the AI note is off.
 const AI_SYSTEM =
-  'You are a coaching assistant inside Honegrid, a power press safety training tool used in Indian factories. ' +
+  'You are a coaching assistant inside Honegrid, a machine safety training tool used in Indian factories. ' +
   'Write a short coaching note for the shift supervisor, using ONLY the training data in the user message. ' +
   'Rules: 1) Give exactly 3 actions for the next shift. 2) Each action must name the exact step or skill from ' +
   'the data and say what the supervisor should do or check. 3) No general safety advice, no statistics, no ' +
@@ -525,13 +527,13 @@ function ruleBasedCoach(snap) {
     actions.push(`Critical safety error: ${cs} was tested before isolation. Next shift: supervised repeat, isolate first, then every check in order.`);
   }
   if (weakLabels.length > 0) {
-    actions.push(`Run the adapted drill on ${weakLabels.slice(0, 3).join(', ')} with hints on before the worker starts the press.`);
+    actions.push(`Run the adapted drill on ${weakLabels.slice(0, 3).join(', ')} with hints on before the worker starts the ${snap.machineName || 'machine'}.`);
   } else if (snap.adaptationLog && snap.adaptationLog.length > 1 && snap.adaptationLog[0].weakSteps && snap.adaptationLog[0].weakSteps.length) {
     const earlier = snap.adaptationLog[0].weakSteps.map((w) => (STEP_MAP[w] ? STEP_MAP[w].label : w));
     actions.push(`Watch the worker do ${earlier.slice(0, 2).join(' and ')} once at the start of the shift and sign it off.`);
   }
   if (weakSkills.length > 0) {
-    actions.push(`Coach ${weakSkills.slice(0, 2).join(' and ')} at the press today: check the step, then record one clean supervised run.`);
+    actions.push(`Coach ${weakSkills.slice(0, 2).join(' and ')} at the ${snap.machineName || 'machine'} today: check the step, then record one clean supervised run.`);
   }
   const fillers = [
     'Before each shift, watch one full pre-start check and tick all eight steps on the paper checklist.',
@@ -548,7 +550,7 @@ function ruleBasedCoach(snap) {
 function coachPrompt(snap) {
   const data = {
     task: snap.task && snap.task.title,
-    worker: 'new helper or power press operator',
+    worker: 'new operator',
     readiness: snap.readiness,
     score: snap.score,
     roundsCompleted: snap.rounds,

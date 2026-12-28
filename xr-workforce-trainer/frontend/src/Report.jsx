@@ -3,6 +3,7 @@ import { api } from './api.js';
 import { READINESS, MODE, STATUS, fmtMs, fmtDate } from './format.js';
 import { STEP_MAP } from './task.js';
 import { Logo, ScoreRing, StatusChip, ReadinessChip } from './Bits.jsx';
+import { getMachine } from './data/machines/index.js';
 
 const RUBRIC_LABELS = { safetySequence: 'Safety sequence', hazardRecognition: 'Hazard recognition', accuracy: 'Accuracy', time: 'Time', recovery: 'Recovery' };
 const RUBRIC_WEIGHTS = { safetySequence: 35, hazardRecognition: 25, accuracy: 25, time: 10, recovery: 5 };
@@ -50,6 +51,7 @@ export default function Report({ id, navigate }) {
     );
   }
 
+  const machineName = data.machineName || (data.machine ? getMachine(data.machine).name : 'machine');
   const r = READINESS[data.readiness] || READINESS.NOT_READY;
   const ringColor = data.readiness === 'READY' ? 'var(--ready)' : data.readiness === 'SUPERVISED' ? 'var(--supervised)' : 'var(--danger)';
   const ai = data.aiNote || null;
@@ -90,7 +92,7 @@ export default function Report({ id, navigate }) {
           </div>
           <div className="report-verdict" style={{ borderColor: ringColor }}>
             <span className="verdict-word display" style={{ color: ringColor }}>{r.short}</span>
-            <p>{r.line}</p>
+            <p>{r.line(machineName)}</p>
           </div>
         </div>
 

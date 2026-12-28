@@ -3,7 +3,7 @@ export const READINESS = {
     label: 'Ready',
     short: 'READY',
     color: 'var(--ready)',
-    line: 'Cleared to run the power press unsupervised on this task. Re-check every 30 days.',
+    line: (machine = 'machine') => `Cleared to run the ${machine} unsupervised on this task. Re-check every 30 days.`
   },
   SUPERVISED: {
     label: 'Supervised practice',
@@ -15,7 +15,7 @@ export const READINESS = {
     label: 'Not ready',
     short: 'NOT READY',
     color: 'var(--danger)',
-    line: 'Not cleared. A supervisor must retrain this worker before they touch the press.',
+    line: (machine = 'machine') => `Not cleared. A supervisor must retrain this worker before they touch the ${machine}.`
   },
 };
 

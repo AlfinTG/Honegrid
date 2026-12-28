@@ -50,3 +50,13 @@ One entry per loop turn. Score is a strict hackathon judge score out of 10.
 - **Commit:** de7a872
 - **Bundle:** `index-EpuR57RO.js`
 - **Unproven:** True 390 px captures of the new moulder and the phone-width layout; real-phone AR placement, hit-test and anchors.
+
+## Round 6 — 29 Dec 2026
+
+- **Score:** 8/10
+- **Biggest gap against IND-03:** Report readiness sentence hard-coded "power press" for every machine, and the moulder still read as a small cage on a wide slab at 390 px.
+- **Change:** Readiness line, next drill, rule-based coaching and AI system prompt now derive machine wording from machine/task data. Moulder rebuilt with a larger clamp and injection unit, a smaller base slab sized to the machine footprint, a raised machine and compact 2.6 m width so it fills the frame like the brake.
+- **Verified:** Moulder report prints "Cleared to run the Injection moulding machine unsupervised on this task. Re-check every 30 days." and brake report prints "Cleared to run the Hydraulic press brake unsupervised on this task. Re-check every 30 days." Desktop screenshot shows the moulder reading as a machine; build passes; bundle `index-_MBFtZG2.js`.
+- **Commit:** TBD
+- **Bundle:** `index-_MBFtZG2.js`
+- **Unproven:** True 390 px capture and real-phone AR placement, hit-test and anchors.
