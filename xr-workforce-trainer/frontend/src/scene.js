@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { VRButton } from 'three/addons/webxr/VRButton.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { STEP_MAP, STEP_IDS } from './task.js';
 
 const AMBER = 0x6f7a84; // painted cast-iron slate grey (industrial, mid tone)
@@ -188,8 +189,8 @@ export function createPressScene(canvas, opts = {}) {
   if (ar) {
     scene.background = null;
   } else {
-    scene.background = new THREE.Color(0xc8ccd4);
-    scene.fog = new THREE.Fog(0xc8ccd4, 18, 40);
+    scene.background = new THREE.Color(0x8a9098);
+    scene.fog = new THREE.Fog(0x8a9098, 12, 30);
   }
 
   const camera = new THREE.PerspectiveCamera(ar ? 70 : 70, 1, 0.1, 80);
@@ -213,18 +214,20 @@ export function createPressScene(canvas, opts = {}) {
   rig.add(camera);
   scene.add(rig);
 
-  // environment map for metal reflections
+  // HDRI environment for metal reflections (Polyhaven CC0)
   if (!ar) {
     const pmrem = new THREE.PMREMGenerator(renderer);
-    const envScene = new RoomEnvironment();
-    const envRT = pmrem.fromScene(envScene, 0.04);
-    scene.environment = envRT.texture;
-    pmrem.dispose();
+    new RGBELoader().load('/textures/machine_shop_01.hdr', (tex) => {
+      const envRT = pmrem.fromEquirectangular(tex);
+      scene.environment = envRT.texture;
+      tex.dispose();
+      pmrem.dispose();
+    });
   }
 
   // ---- lights ----
-  scene.add(new THREE.HemisphereLight(0xcfe0f5, 0x2a2418, ar ? 0.8 : 1.0));
-  const key = new THREE.DirectionalLight(0xfff1dc, ar ? 5.0 : 5.5);
+  // no hemisphere fill - HDRI provides ambient; single strong key for shadow
+  const key = new THREE.DirectionalLight(0xfff1dc, ar ? 6.0 : 6.5);
   key.position.set(-4.0, 8, 4.5);
   key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048);
@@ -252,7 +255,7 @@ export function createPressScene(canvas, opts = {}) {
   // ---- floor (contact shadow in AR) ----
   let floor = null;
   if (!ar) {
-    floor = new THREE.Mesh(new THREE.CircleGeometry(16, 64), new THREE.MeshStandardMaterial({ color: 0x101d28, metalness: 0.25, roughness: 0.82 }));
+    floor = new THREE.Mesh(new THREE.CircleGeometry(16, 64), new THREE.MeshStandardMaterial({ color: 0x888888, metalness: 0.1, roughness: 0.9, map: floorDiff, normalMap: floorNor, roughnessMap: floorRough }));
     floor.rotation.x = -Math.PI / 2;
     floor.receiveShadow = true;
     scene.add(floor);
@@ -274,20 +277,41 @@ export function createPressScene(canvas, opts = {}) {
     scene.add(shadowPlane);
   }
 
-  // ---- materials ----
-  // painted cast iron: slate grey with blue-green tint, roughness 0.55-0.7, metalness 0.15
-  const steelDark = mat(0x556068, { metalness: 0.15, roughness: 0.65, map: paintTexture(0x556068), normalMap: normalTexture(), normalScale: new THREE.Vector2(0.6, 0.6) });
-  const steelMid = mat(0x6a7580, { metalness: 0.15, roughness: 0.6, map: paintTexture(0x6a7580), normalMap: normalTexture(), normalScale: new THREE.Vector2(0.6, 0.6) });
-  const steelLight = mat(0xc8ccd2, { metalness: 0.85, roughness: 0.25 }); // bare machined steel, satin
-  const oiledSteel = mat(0x4a5058, { metalness: 0.85, roughness: 0.35 }); // dark oiled steel for die and pitman
-  const amberPaint = mat(0x6f7a84, { metalness: 0.15, roughness: 0.6, map: paintTexture(0x6f7a84), normalMap: normalTexture(), normalScale: new THREE.Vector2(0.6, 0.6) });
-  const rubber = mat(0x0d0e10, { metalness: 0.05, roughness: 0.95 });
-  const rust = mat(0x7a4a2a, { metalness: 0.4, roughness: 0.85 });
+  // ---- real PBR textures (Polyhaven CC0) ----
+  const texLoader = new THREE.TextureLoader();
+  function loadTex(path, rx, ry) { const t = texLoader.load(path); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.colorSpace = THREE.SRGBColorSpace; return t; }
+  function loadTexL(path, rx, ry) { const t = texLoader.load(path); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); return t; }
+  const paintedDiff = loadTex('/textures/metal_plate_diff.jpg', 1.5, 1.5);
+  const paintedNor = loadTexL('/textures/metal_plate_nor.jpg', 1.5, 1.5);
+  const paintedRough = loadTexL('/textures/metal_plate_rough.jpg', 1.5, 1.5);
+  const paintedMetal = loadTexL('/textures/metal_plate_metal.jpg', 1.5, 1.5);
+  const steelDiff = loadTex('/textures/metal_plate_02_diff.jpg', 2, 2);
+  const steelNor = loadTexL('/textures/metal_plate_02_nor.jpg', 2, 2);
+  const steelRough = loadTexL('/textures/metal_plate_02_rough.jpg', 2, 2);
+  const steelMetal = loadTexL('/textures/metal_plate_02_metal.jpg', 2, 2);
+  const rustDiff = loadTex('/textures/rust_coarse_diff.jpg', 1, 1);
+  const rustNor = loadTexL('/textures/rust_coarse_nor.jpg', 1, 1);
+  const rustRough = loadTexL('/textures/rust_coarse_rough.jpg', 1, 1);
+  const floorDiff = loadTex('/textures/concrete_diff.jpg', 4, 4);
+  const floorNor = loadTexL('/textures/concrete_nor.jpg', 4, 4);
+  const floorRough = loadTexL('/textures/concrete_rough.jpg', 4, 4);
+  const rubberDiff = loadTex('/textures/rubber_diff.jpg', 3, 3);
+  const rubberNor = loadTexL('/textures/rubber_nor.jpg', 3, 3);
+  const rubberRough = loadTexL('/textures/rubber_rough.jpg', 3, 3);
+
+  // ---- materials (dark industrial slate grey) ----
+  const steelDark = mat(0x46525c, { metalness: 0.15, roughness: 0.6, map: paintedDiff, normalMap: paintedNor, roughnessMap: paintedRough, metalnessMap: paintedMetal });
+  const steelMid = mat(0x505c68, { metalness: 0.15, roughness: 0.55, map: paintedDiff, normalMap: paintedNor, roughnessMap: paintedRough, metalnessMap: paintedMetal });
+  const steelLight = mat(0xb0b8c0, { metalness: 0.85, roughness: 0.3, map: steelDiff, normalMap: steelNor, roughnessMap: steelRough, metalnessMap: steelMetal });
+  const oiledSteel = mat(0x8890a0, { metalness: 0.85, roughness: 0.35, map: steelDiff, normalMap: steelNor, roughnessMap: steelRough, metalnessMap: steelMetal });
+  const amberPaint = mat(0x5a6570, { metalness: 0.15, roughness: 0.6, map: paintedDiff, normalMap: paintedNor, roughnessMap: paintedRough, metalnessMap: paintedMetal });
+  const rubber = mat(0x1a1a1a, { metalness: 0.05, roughness: 0.95, map: rubberDiff, normalMap: rubberNor, roughnessMap: rubberRough });
+  const rust = mat(0x5a4a3a, { metalness: 0.3, roughness: 0.85, map: rustDiff, normalMap: rustNor, roughnessMap: rustRough });
   const cream = mat(0xe4dccb, { metalness: 0.05, roughness: 0.92 });
   const yellow = mat(0xd9a441, { metalness: 0.3, roughness: 0.5 });
-  const redPaint = mat(0x9a1a1a, { metalness: 0.2, roughness: 0.55, map: paintTexture(0x9a1a1a) });
+  const redPaint = mat(0x9a1a1a, { metalness: 0.2, roughness: 0.55, map: paintedDiff, normalMap: paintedNor, roughnessMap: paintedRough, metalnessMap: paintedMetal });
   const blackMatte = mat(0x1a1a1a, { metalness: 0.1, roughness: 0.85 });
-  const yellowPowder = mat(0xd9a441, { metalness: 0.2, roughness: 0.45, map: paintTexture(0xd9a441) });
+  const yellowPowder = mat(0xd9a441, { metalness: 0.2, roughness: 0.45, map: paintedDiff, normalMap: paintedNor, roughnessMap: paintedRough, metalnessMap: paintedMetal });
 
   const arScale = 1;
   // ---- press machine: real C-frame power press, ~100 ton (Rajesh RCP-100T spec) ----
@@ -323,6 +347,13 @@ export function createPressScene(canvas, opts = {}) {
   press.add(box(1.88, 0.06, 1.54, amberPaint, 0, 2.72, -0.1));
   // back column
   press.add(box(1.5, 2.5, 0.38, steelDark, 0, 1.6, -0.85));
+  // motor housing on back
+  press.add(box(0.5, 0.4, 0.5, steelDark, 0.3, 1.2, -1.0));
+  press.add(box(0.55, 0.06, 0.55, steelMid, 0.3, 1.42, -1.0));
+  // V-belt pulley
+  const pulley = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.12, 24), steelLight);
+  pulley.rotation.z = Math.PI / 2; pulley.position.set(0.3, 1.2, -0.7);
+  press.add(pulley);
   // bolted flanges on side walls
   for (const sx of [-0.72, 0.72]) {
     for (const y of [0.9, 1.7, 2.5]) {
@@ -405,10 +436,21 @@ export function createPressScene(canvas, opts = {}) {
   const flywheelRim = new THREE.Mesh(new THREE.TorusGeometry(0.508, 0.04, 12, 48), steelLight);
   flywheelRim.rotation.z = Math.PI / 2;
   flywheelGroup.add(flywheelRim);
-  // hub guard (open cage around the hub)
-  const hubGuard = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.02, 8, 24), steelMid);
-  hubGuard.rotation.z = Math.PI / 2;
-  flywheelGroup.add(hubGuard);
+  // flywheel guard: full wire-mesh cage around the flywheel
+  const guardCageMat = new THREE.MeshBasicMaterial({ color: 0xb8c0cc, wireframe: true, transparent: true, opacity: 0.4 });
+  const cageFront = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.3, 8, 8), guardCageMat);
+  cageFront.position.set(0, 0, 0.14);
+  flywheelGroup.add(cageFront);
+  const cageBack = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.3, 8, 8), guardCageMat);
+  cageBack.position.set(0, 0, -0.14);
+  flywheelGroup.add(cageBack);
+  // cage frame (steel bars)
+  for (const z of [0.14, -0.14]) {
+    flywheelGroup.add(box(1.3, 0.04, 0.04, steelMid, 0, 0.65, z));
+    flywheelGroup.add(box(1.3, 0.04, 0.04, steelMid, 0, -0.65, z));
+    flywheelGroup.add(box(0.04, 1.3, 0.04, steelMid, 0.65, 0, z));
+    flywheelGroup.add(box(0.04, 1.3, 0.04, steelMid, -0.65, 0, z));
+  }
   // crankshaft behind flywheel
   const crank = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.9, 16), steelMid);
   crank.rotation.z = Math.PI / 2; crank.position.set(0.95, 2.35, -0.25);
@@ -416,10 +458,20 @@ export function createPressScene(canvas, opts = {}) {
   // clutch housing between flywheel and crown
   press.add(box(0.4, 0.55, 0.6, steelDark, 1.05, 2.6, -0.25));
   press.add(box(0.44, 0.06, 0.64, steelMid, 1.05, 2.88, -0.25));
-  // pitman connecting rod from crown to ram
-  const pitman = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.05, 12), oiledSteel);
-  pitman.position.set(0, 2.45, 0.05); pitman.rotation.x = 0.18; pitman.rotation.z = 0.0;
+  // pitman connecting rod from crown to ram (real, with pins at both ends)
+  const pitmanLen = 0.85;
+  const pitman = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, pitmanLen, 12), oiledSteel);
+  pitman.position.set(0, 2.3, 0.18);
+  pitman.rotation.x = Math.PI / 2 - 0.15;
   press.add(pitman);
+  // pin at crown end
+  const pinTop = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.12, 10), steelLight);
+  pinTop.rotation.z = Math.PI / 2; pinTop.position.set(0, 2.7, 0.18);
+  press.add(pinTop);
+  // pin at ram end
+  const pinBot = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.12, 10), steelLight);
+  pinBot.rotation.z = Math.PI / 2; pinBot.position.set(0, 1.95, 0.18);
+  press.add(pinBot);
   // warning label on crown
   const warnCanvas = document.createElement('canvas');
   warnCanvas.width = 512; warnCanvas.height = 96;
@@ -495,10 +547,10 @@ export function createPressScene(canvas, opts = {}) {
   for (let i = -4; i <= 4; i++) {
     footPedalGroup.add(box(0.02, 0.015, 0.35, steelLight, i * 0.055, 0.105, 0));
   }
-  // cable from pedal to cabinet
-  const pedalCable = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 1.8, 8), rubber);
-  pedalCable.position.set(0.3, 0.1, 0.6);
-  pedalCable.rotation.z = 0.4; pedalCable.rotation.x = 0.3;
+  // pedal cable routed along the floor (not floating)
+  const pedalCable = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1.6, 8), rubber);
+  pedalCable.position.set(-0.1, 0.06, 0.8);
+  pedalCable.rotation.y = 0.5;
   scene.add(pedalCable);
   const hazardCanvas = document.createElement('canvas'); hazardCanvas.width = 128; hazardCanvas.height = 32;
   const hctx = hazardCanvas.getContext('2d');
@@ -506,7 +558,7 @@ export function createPressScene(canvas, opts = {}) {
   const hazardTex = new THREE.CanvasTexture(hazardCanvas);
   const hazardMat = mat(0xd9a441, { map: hazardTex, metalness: 0.3, roughness: 0.5 });
   const pedalGuard = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.28, 0.04), hazardMat);
-  pedalGuard.position.set(0, 0.22, 0.18); pedalGuard.rotation.x = -0.6;
+  pedalGuard.position.set(0, 0.18, 0.2); pedalGuard.rotation.x = -0.3;
   footPedalGroup.add(pedalGuard);
 
   // ---- guard (hinged, with mesh) ----
@@ -600,10 +652,10 @@ export function createPressScene(canvas, opts = {}) {
   thRight.rotation.x = Math.PI / 2; thRight.position.set(0.15, 0.92, 0.33);
   ctrlPost.add(thRight);
 
-  // hydraulic hose from cabinet to ram (rubber black)
-  const hose = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.6, 12), rubber);
-  hose.position.set(0.5, 1.2, 0.4);
-  hose.rotation.z = 0.3; hose.rotation.x = 0.2;
+  // hydraulic hose from cabinet to ram (rubber black) - routed along the side, not floating
+  const hose = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.4, 12), rubber);
+  hose.position.set(0.85, 1.1, 0.4);
+  hose.rotation.x = Math.PI / 2;
   scene.add(hose);
   // cable glands on cabinet (small cylinders)
   for (const [gx, gy] of [[-0.25, 0.3], [0.0, 0.3], [0.25, 0.3]]) {
