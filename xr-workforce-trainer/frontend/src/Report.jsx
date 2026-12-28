@@ -4,6 +4,9 @@ import { READINESS, MODE, STATUS, fmtMs, fmtDate } from './format.js';
 import { STEP_MAP } from './task.js';
 import { Logo, ScoreRing, StatusChip, ReadinessChip } from './Bits.jsx';
 
+const RUBRIC_LABELS = { safetySequence: 'Safety sequence', hazardRecognition: 'Hazard recognition', accuracy: 'Accuracy', time: 'Time', recovery: 'Recovery' };
+const RUBRIC_WEIGHTS = { safetySequence: 35, hazardRecognition: 25, accuracy: 25, time: 10, recovery: 5 };
+
 export default function Report({ id, navigate }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
@@ -110,7 +113,7 @@ export default function Report({ id, navigate }) {
             <div className="rubric-bars">
               {['safetySequence', 'hazardRecognition', 'accuracy', 'time', 'recovery'].map((k) => (
                 <div key={k} className="rubric-bar-row">
-                  <span className="rubric-label">{k}</span>
+                  <span className="rubric-label">{RUBRIC_LABELS[k]} <span className="rubric-weight">{RUBRIC_WEIGHTS[k]}%</span></span>
                   <div className="rubric-bar"><div className="rubric-fill" style={{ width: `${data.rubric[k]}%` }} /></div>
                   <span className="rubric-val">{data.rubric[k]}</span>
                 </div>

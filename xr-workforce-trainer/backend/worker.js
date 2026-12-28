@@ -55,7 +55,7 @@ const MACHINES = {
   ] },
 };
 const TASK = MACHINES.press;
-function getTask(machineId) { return MACHINES[machineId] || MACHINES.press; }
+function getTask(machineId) { if (MACHINES[machineId]) return MACHINES[machineId]; const base = String(machineId || '').replace(/-precheck$/, ''); return MACHINES[base] || MACHINES.press; }
 const STEP_IDS = TASK.steps.map((s) => s.id);
 const STEP_MAP = Object.fromEntries(TASK.steps.map((s) => [s.id, s]));
 const PENALTY = { sequence: 10, missed: 15, critical: 25, hint: 5 };
@@ -626,7 +626,7 @@ async function finishSession(env, sessionId) {
   const snapshot = buildReportSnapshot({
     trainee,
     task: task,
-    machine: session.task_id,
+    machine: String(session.task_id || '').replace(/-precheck$/, ''),
     history,
     plan: JSON.parse(session.plan_json || '{}'),
   });

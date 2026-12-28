@@ -558,3 +558,32 @@ h1, h2, h3, p, ul, ol { margin: 0; }
 .machine-name { font-size: 17px; font-weight: 700; color: var(--ink); line-height: 1.25; }
 .machine-make { font-size: 13px; color: var(--mute); font-family: var(--mono); }
 .machine-steps { font-size: 12.5px; color: var(--mute); }
+
+/* ---------- report rubric bars ---------- */
+.rubric-bars { display: flex; flex-direction: column; gap: 10px; margin: 16px 0 8px; }
+.rubric-bar-row {
+  display: grid;
+  grid-template-columns: minmax(150px, 1fr) 2fr auto;
+  align-items: center;
+  gap: 12px;
+}
+.rubric-label { color: var(--ink); font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+.rubric-weight { color: var(--mute); font-size: 11px; font-weight: 500; font-family: var(--mono); }
+.rubric-bar {
+  height: 10px;
+  background: rgba(232, 237, 242, 0.08);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.rubric-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--amber), #f7c06a);
+  border-radius: 6px;
+  transition: width 0.4s ease;
+}
+.rubric-val { color: var(--amber); font-family: var(--mono); font-size: 13px; font-weight: 700; min-width: 28px; text-align: right; }
+@media (max-width: 520px) {
+  .rubric-bar-row { grid-template-columns: 1fr; gap: 4px; }
+  .rubric-bar { width: 100%; }
+}

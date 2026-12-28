@@ -54,19 +54,28 @@ export function createGenericScene(canvas, opts = {}) {
 
   // build machine model
   const mats = {
-    steelDark: new THREE.MeshStandardMaterial({ color: 0x5a6570, metalness: 0.6, roughness: 0.45 }),
-    steelMid: new THREE.MeshStandardMaterial({ color: 0x6f7a84, metalness: 0.4, roughness: 0.55 }),
+    steelDark: new THREE.MeshStandardMaterial({ color: 0x46525c, metalness: 0.15, roughness: 0.6 }),
+    steelMid: new THREE.MeshStandardMaterial({ color: 0x505c68, metalness: 0.15, roughness: 0.55 }),
     steelLight: new THREE.MeshStandardMaterial({ color: 0xb0b8c0, metalness: 0.85, roughness: 0.3 }),
     painted: new THREE.MeshStandardMaterial({ color: 0x5a6570, metalness: 0.15, roughness: 0.6 }),
+    rubber: new THREE.MeshStandardMaterial({ color: 0x1a1a1a, metalness: 0.05, roughness: 0.95 }),
   };
   const builder = MACHINE_BUILDERS[machineId];
   const machineGroup = builder ? builder(mats) : new THREE.Group();
   machineGroup.position.set(0, 0, 0);
   scene.add(machineGroup);
 
+  // frame camera to the machine so wide machines (brake) are not cut off
+  const _box = new THREE.Box3().setFromObject(machineGroup);
+  const _size = _box.getSize(new THREE.Vector3());
+  const _center = _box.getCenter(new THREE.Vector3());
+  const _span = Math.max(_size.x, _size.y, 0.5);
+  const _dist = (_span / 2) / Math.tan((70 * Math.PI / 180) / 2) * 1.35;
+  camera.position.set(_center.x, _center.y + _size.y * 0.1, _dist);
+
   // camera target
   const controls = new OrbitControls(camera, canvas);
-  controls.target.set(0, 1.0, 0);
+  controls.target.copy(_center);
   controls.enableDamping = true;
   controls.dampingFactor = 0.07;
   controls.enablePan = false;
