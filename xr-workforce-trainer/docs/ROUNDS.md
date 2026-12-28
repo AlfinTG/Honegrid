@@ -20,3 +20,13 @@ One entry per loop turn. Score is a strict hackathon judge score out of 10.
 - **Commit:** 6a609e9
 - **Bundle:** `index-Kzu8780X.js`
 - **Unproven:** Actual placement, anchoring and step completion on a real phone; hit-test and anchors support on real devices; model realism for moulder and press brake.
+
+## Round 3 — 29 Dec 2026
+
+- **Score:** 7/10
+- **Biggest gap against IND-03:** Press brake and moulder read as shells, and the AR test page opened too close to the machine before placement.
+- **Change:** Rebuilt the moulder as a moulding machine (base, infeed/outfeed tables, cutter-head guard, fence, dust hood, control box, foot switch). Detailed the press brake: light-curtain plane with thin beams, ram guides, bed die opening, side gauge, E-stop control box, hinged foot pedal. Showed the press at standing distance before AR placement.
+- **Verified:** Desktop screenshots of brake and moulder at 1440x900; no console errors; build passes; bundle `index-CRWJ6D9L.js`.
+- **Commit:** pending
+- **Bundle:** `index-CRWJ6D9L.js`
+- **Unproven:** Actual phone framing/placement and AR step completion on hardware; 390 px screenshots were not captured at true device width.

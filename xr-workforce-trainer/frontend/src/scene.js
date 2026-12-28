@@ -1046,7 +1046,8 @@ export function createPressScene(canvas, opts = {}) {
       onPlaced();
       canvas.removeEventListener('pointerup', placeHandler);
     };
-    press.visible = false;
+    press.position.z = -arStandDist();
+    press.visible = true;
     canvas.addEventListener('pointerup', placeHandler);
   }
 
