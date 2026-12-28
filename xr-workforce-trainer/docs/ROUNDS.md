@@ -70,3 +70,13 @@ One entry per loop turn. Score is a strict hackathon judge score out of 10.
 - **Commit:** 55b90d1
 - **Bundle:** `index-Dk8I2HJ0.js`
 - **Unproven:** True 390 px captures and real-phone AR placement, hit-test and anchors.
+
+## Round 8 — 29 Dec 2026
+
+- **Score:** 8/10
+- **Biggest gap against IND-03:** Press cropped at 390 (base and caution strip off bottom, flywheel cut right); moulder and drill unchanged because generic scene did not apply the new fit.
+- **Change:** Applied the same bounding-box corner-projection fit in the generic scene path for all non-press machines, using each machine's own box and the live aspect ratio, with safe margins (±0.9 X, ±0.75 Y) and a lower-third target/eye offset; replaced press framing with the same corner-projection fit. All six machines now sit inside the frame with no cut base/flywheel/headstock.
+- **Verified:** Desktop captures for all six machines at the deployed bundle; measured fill: press 61%, moulder 57%, brake 64%, lathe 64%, drill 67%, grinder 66%. Build passes; bundle `index-CERWTvDo.js`.
+- **Commit:** 8da862a
+- **Bundle:** `index-CERWTvDo.js`
+- **Unproven:** True 390 px captures and real-phone AR placement, hit-test and anchors.
