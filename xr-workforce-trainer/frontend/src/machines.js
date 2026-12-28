@@ -126,67 +126,81 @@ export function buildMoulderModel(mats) {
   const { steelDark, steelMid, steelLight, painted } = mats;
   const rubber = mats.rubber || painted;
   const heaterMat = new THREE.MeshStandardMaterial({ color: 0xb84a2a, metalness: 0.3, roughness: 0.6, emissive: 0x3a1208, emissiveIntensity: 0.15 });
+  const guardMat = new THREE.MeshStandardMaterial({ color: 0xd9a441, metalness: 0.1, roughness: 0.4, transparent: true, opacity: 0.22, depthWrite: false });
   const safetyMat = new THREE.MeshStandardMaterial({ color: 0xd9a441, metalness: 0.2, roughness: 0.5 });
   const g = new THREE.Group();
-  // heavy base
-  g.add(box(2.7, 0.45, 1.0, steelDark, 0, 0.225, 0));
-  g.add(box(2.8, 0.06, 1.1, steelMid, 0, 0.03, 0));
-  // clamp unit frame
-  // fixed platen (left)
-  g.add(box(0.18, 1.05, 0.78, steelMid, -0.55, 0.95, 0));
-  // moving platen (right of fixed)
-  g.add(box(0.18, 0.95, 0.72, steelMid, 0.15, 0.9, 0));
-  // mould halves between platens
-  g.add(box(0.22, 0.55, 0.6, steelLight, -0.2, 0.95, 0));
-  g.add(box(0.22, 0.55, 0.6, steelLight, 0.05, 0.95, 0));
-  // parting line gap marker
-  g.add(box(0.02, 0.55, 0.62, steelDark, -0.075, 0.95, 0));
-  // four horizontal tie bars
-  for (const [ty, tz] of [[0.55, 0.24], [0.55, -0.24], [1.25, 0.24], [1.25, -0.24]]) {
-    g.add(cyl(0.04, 0.72, steelLight, -0.2, ty, tz, 'x'));
+  // heavy base plate and base
+  g.add(box(4.2, 0.08, 1.35, steelMid, 0, 0.04, 0));
+  g.add(box(4.0, 0.35, 1.2, steelDark, 0, 0.215, 0));
+  g.add(box(3.8, 0.06, 1.05, steelMid, 0, 0.4, 0));
+  // clamp unit: fixed platen
+  g.add(box(0.24, 1.25, 0.95, steelMid, -0.6, 1.0, 0));
+  // moving platen
+  g.add(box(0.24, 1.15, 0.9, steelMid, 0.5, 0.95, 0));
+  // mould halves (visible through guard)
+  g.add(box(0.32, 0.62, 0.78, steelLight, -0.2, 1.0, 0));
+  g.add(box(0.32, 0.62, 0.78, steelLight, 0.22, 1.0, 0));
+  g.add(box(0.03, 0.62, 0.8, steelDark, -0.02, 1.0, 0));
+  // four large tie bars
+  for (const [ty, tz] of [[0.45, 0.32], [0.45, -0.32], [1.45, 0.32], [1.45, -0.32]]) {
+    g.add(cyl(0.06, 1.15, steelLight, -0.05, ty, tz, 'x'));
   }
   // top and bottom clamp beams
-  g.add(box(0.72, 0.12, 0.12, steelMid, -0.2, 1.42, 0.24));
-  g.add(box(0.72, 0.12, 0.12, steelMid, -0.2, 1.42, -0.24));
-  g.add(box(0.72, 0.12, 0.12, steelMid, -0.2, 0.48, 0.24));
-  g.add(box(0.72, 0.12, 0.12, steelMid, -0.2, 0.48, -0.24));
-  // hydraulic clamp cylinder behind moving platen
-  g.add(cyl(0.11, 0.65, steelLight, 0.48, 0.9, 0, 'x'));
-  g.add(box(0.16, 0.22, 0.22, steelMid, 0.82, 0.9, 0));
-  // safety gate in front of mould area
-  g.add(box(1.0, 0.78, 0.05, safetyMat, -0.2, 0.95, 0.42));
-  g.add(box(1.0, 0.06, 0.06, steelLight, -0.2, 1.35, 0.42));
-  g.add(box(1.0, 0.06, 0.06, steelLight, -0.2, 0.56, 0.42));
-  g.add(box(0.06, 0.78, 0.06, steelLight, -0.68, 0.95, 0.42));
-  g.add(box(0.06, 0.78, 0.06, steelLight, 0.28, 0.95, 0.42));
-  // injection unit barrel (horizontal, right side)
-  g.add(cyl(0.11, 1.35, steelMid, 0.4, 0.85, 0, 'x'));
+  g.add(box(1.2, 0.14, 0.16, steelMid, -0.05, 1.62, 0.32));
+  g.add(box(1.2, 0.14, 0.16, steelMid, -0.05, 1.62, -0.32));
+  g.add(box(1.2, 0.14, 0.16, steelMid, -0.05, 0.38, 0.32));
+  g.add(box(1.2, 0.14, 0.16, steelMid, -0.05, 0.38, -0.32));
+  // hydraulic clamping cylinder at rear
+  g.add(cyl(0.14, 0.85, steelLight, 0.95, 0.95, 0, 'x'));
+  g.add(box(0.2, 0.28, 0.28, steelMid, 1.4, 0.95, 0));
+  // toggle guard over cylinder
+  g.add(box(0.95, 0.35, 0.45, steelMid, 1.0, 1.18, 0));
+  g.add(box(0.95, 0.06, 0.45, steelLight, 1.0, 1.36, 0));
+  // transparent safety gate over mould area (front)
+  g.add(new THREE.Mesh(new THREE.PlaneGeometry(1.35, 1.15), guardMat)).position.set(-0.05, 0.95, 0.5);
+  // gate frame
+  g.add(box(1.4, 0.08, 0.08, safetyMat, -0.05, 1.53, 0.5));
+  g.add(box(1.4, 0.08, 0.08, safetyMat, -0.05, 0.38, 0.5));
+  g.add(box(0.08, 1.15, 0.08, safetyMat, -0.72, 0.95, 0.5));
+  g.add(box(0.08, 1.15, 0.08, safetyMat, 0.62, 0.95, 0.5));
+  // grated bars inside the gate
+  for (let i = -5; i <= 5; i++) g.add(box(0.015, 1.05, 0.015, safetyMat, -0.05 + i * 0.12, 0.95, 0.5));
+  // gate safety switch
+  g.add(box(0.12, 0.12, 0.06, steelLight, 0.55, 1.45, 0.54));
+  g.add(cyl(0.03, 0.05, new THREE.MeshStandardMaterial({ color: 0xc0392b, metalness: 0.2, roughness: 0.5 }), 0.55, 1.38, 0.54));
+  // injection unit carriage on linear guides
+  g.add(cyl(0.04, 2.2, steelLight, 0.8, 0.42, 0.22, 'x'));
+  g.add(cyl(0.04, 2.2, steelLight, 0.8, 0.42, -0.22, 'x'));
+  g.add(box(2.1, 0.12, 0.55, steelMid, 0.8, 0.36, 0));
+  // injection barrel
+  g.add(cyl(0.12, 2.0, steelMid, 0.8, 0.92, 0, 'x'));
   // heater bands
-  for (let i = 0; i < 4; i++) {
-    g.add(cyl(0.125, 0.07, heaterMat, -0.1 + i * 0.32, 0.85, 0, 'x'));
+  for (let i = 0; i < 5; i++) {
+    g.add(cyl(0.135, 0.08, heaterMat, -0.05 + i * 0.42, 0.92, 0, 'x'));
   }
-  // nozzle pressed to fixed platen
-  g.add(cyl(0.04, 0.18, steelLight, -0.38, 0.85, 0, 'x'));
-  g.add(cyl(0.025, 0.06, steelLight, -0.48, 0.85, 0, 'x'));
+  // nozzle touching fixed platen
+  g.add(cyl(0.045, 0.22, steelLight, -0.32, 0.92, 0, 'x'));
+  g.add(cyl(0.03, 0.08, steelLight, -0.45, 0.92, 0, 'x'));
   // barrel support
-  g.add(box(0.18, 0.45, 0.24, steelMid, 0.4, 0.45, 0));
-  // hopper on top of injection unit
-  g.add(box(0.34, 0.45, 0.34, steelDark, 0.2, 1.35, 0));
-  g.add(box(0.4, 0.07, 0.4, steelMid, 0.2, 1.6, 0));
-  g.add(box(0.2, 0.25, 0.2, steelMid, 0.2, 1.08, 0));
-  // control panel on side
-  g.add(box(0.32, 0.45, 0.12, steelDark, 1.25, 1.0, 0.42));
-  g.add(box(0.24, 0.24, 0.02, rubber, 1.25, 1.05, 0.49));
-  g.add(box(0.07, 0.07, 0.04, steelLight, 1.15, 0.95, 0.49));
-  g.add(box(0.07, 0.07, 0.04, steelLight, 1.35, 0.95, 0.49));
-  g.add(cyl(0.04, 0.06, new THREE.MeshStandardMaterial({ color: 0xc0392b, metalness: 0.2, roughness: 0.5 }), 1.25, 0.88, 0.49));
-  // oil tank / guard at rear
-  g.add(box(0.9, 0.55, 0.35, steelDark, 0.1, 0.75, -0.72));
-  g.add(box(0.95, 0.06, 0.4, steelMid, 0.1, 0.03, -0.72));
-  g.add(box(0.08, 0.55, 0.08, steelLight, -0.3, 0.75, -0.55));
-  g.add(box(0.08, 0.55, 0.08, steelLight, 0.5, 0.75, -0.55));
-  // machine name plate
-  g.add(box(0.5, 0.12, 0.03, steelLight, -0.55, 0.42, 0.45));
+  g.add(box(0.22, 0.48, 0.28, steelMid, 0.8, 0.48, 0));
+  // hopper with visible throat and proper cone
+  g.add(box(0.22, 0.28, 0.22, steelMid, 0.55, 1.12, 0));
+  g.add(box(0.42, 0.45, 0.42, steelDark, 0.55, 1.42, 0));
+  g.add(box(0.5, 0.08, 0.5, steelMid, 0.55, 1.67, 0));
+  g.add(box(0.12, 0.18, 0.12, steelLight, 0.55, 1.78, 0));
+  // control panel at operator height
+  g.add(box(0.45, 0.75, 0.18, steelDark, 2.05, 1.1, 0.42));
+  g.add(box(0.34, 0.34, 0.02, rubber, 2.05, 1.2, 0.52));
+  g.add(box(0.09, 0.09, 0.04, steelLight, 1.9, 1.0, 0.52));
+  g.add(box(0.09, 0.09, 0.04, steelLight, 2.2, 1.0, 0.52));
+  g.add(cyl(0.045, 0.06, new THREE.MeshStandardMaterial({ color: 0xc0392b, metalness: 0.2, roughness: 0.5 }), 2.05, 0.9, 0.52));
+  // rear oil tank and guard
+  g.add(box(1.25, 0.65, 0.4, steelDark, 0.9, 0.8, -0.82));
+  g.add(box(1.3, 0.08, 0.45, steelMid, 0.9, 0.04, -0.82));
+  g.add(box(0.1, 0.65, 0.1, steelLight, 0.3, 0.8, -0.64));
+  g.add(box(0.1, 0.65, 0.1, steelLight, 1.5, 0.8, -0.64));
+  // name plate
+  g.add(box(0.6, 0.14, 0.03, steelLight, -0.6, 0.42, 0.5));
   return g;
 }
 // ---- PRESS BRAKE: hydraulic press brake (HMT-PB60) ----
