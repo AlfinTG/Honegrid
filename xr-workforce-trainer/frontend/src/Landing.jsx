@@ -67,6 +67,7 @@ export default function Landing({ navigate }) {
         <div className="container topbar-in">
           <Logo onClick={navigate} />
           <nav className="nav">
+            <a href="/machines" onClick={(e) => { e.preventDefault(); navigate('/machines'); }}>Machines</a>
             <a href="#how" onClick={(e) => { e.preventDefault(); document.getElementById('how')?.scrollIntoView({ behavior: 'smooth' }); }}>Method</a>
             <a href="#evidence" onClick={(e) => { e.preventDefault(); document.getElementById('evidence')?.scrollIntoView({ behavior: 'smooth' }); }}>Evidence</a>
             <a href="/instructor" onClick={(e) => { e.preventDefault(); navigate('/instructor'); }}>Instructors</a>
@@ -216,7 +217,7 @@ export default function Landing({ navigate }) {
                 <li>Headset controller input is coded but not yet tested on physical Quest hardware.</li>
                 <li>Phone camera AR runs in the browser; it is not a headset and not glasses.</li>
                 <li>Meta Ray-Ban glasses cannot show this yet. Quest 3 passthrough is the headset path.</li>
-                <li>One task so far: power press pre-start check. More machines are the next step.</li>
+                <li>Six machines: press, lathe, drill, grinder, moulder and press brake. Each has its own checklist and assessment.</li>
                 <li>No measured training-time savings with real workers yet. Results in the evidence section are from external studies.</li>
               </ul>
             </div>
@@ -235,7 +236,7 @@ export default function Landing({ navigate }) {
       </footer>
 
       <div className="dock" role="navigation" aria-label="Main actions">
-        <button className="dock-btn primary" onClick={() => navigate('/train')}>Start the drill</button>
+        <button className="dock-btn primary" onClick={() => navigate('/machines')}>Pick a machine</button>
         <button className="dock-btn" onClick={openSample} disabled={sampleBusy}>{sampleBusy ? 'Opening…' : 'See a report'}</button>
         <button className="dock-btn" onClick={() => navigate('/instructor')}>Instructor view</button>
       </div>

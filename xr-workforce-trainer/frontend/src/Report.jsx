@@ -64,7 +64,7 @@ export default function Report({ id, navigate }) {
         <Logo onClick={navigate} />
         <div className="top-actions">
           <button className="btn line small" onClick={() => navigate('/instructor')}>Instructor view</button>
-          <button className="btn line small" onClick={() => navigate('/train')}>New trainee</button>
+          <button className="btn line small" onClick={() => navigate('/machines')}>New trainee</button>
         </div>
       </header>
 
@@ -102,6 +102,23 @@ export default function Report({ id, navigate }) {
             <div><span className="fact-val">{data.critical ? 'Yes' : 'No'}</span><span className="fact-lab">Critical safety violation, final round</span></div>
           </div>
         </section>
+
+        {data.rubric && (
+          <section className="report-sec">
+            <h2 className="display sec-h">Competency score (rubric)</h2>
+            <p className="mono">Level: <strong>{data.rubric.level}</strong> · Total: {data.rubric.total}/100</p>
+            <div className="rubric-bars">
+              {['safetySequence', 'hazardRecognition', 'accuracy', 'time', 'recovery'].map((k) => (
+                <div key={k} className="rubric-bar-row">
+                  <span className="rubric-label">{k}</span>
+                  <div className="rubric-bar"><div className="rubric-fill" style={{ width: `${data.rubric[k]}%` }} /></div>
+                  <span className="rubric-val">{data.rubric[k]}</span>
+                </div>
+              ))}
+            </div>
+            <p className="table-note">Weights: safety 35%, hazard 25%, accuracy 25%, time 10%, recovery 5%.</p>
+          </section>
+        )}
 
         <section className="report-sec coach-sec">
           <div className="coach-head">
@@ -162,7 +179,7 @@ export default function Report({ id, navigate }) {
                 </div>
                 <div className="alog-weak">
                   {a.weakSteps && a.weakSteps.length > 0
-                    ? `Focus after this round: ${a.weakSteps.map((w) => STEP_MAP[w]?.short || w).join(', ')}`
+                    ? `Focus after this round: ${a.weakSteps.map((w) => { const s = data.steps.find((x) => x.id === w); return s ? s.short : w; }).join(', ')}`
                     : 'Clean round. No weak steps.'}
                 </div>
               </div>
@@ -212,7 +229,7 @@ export default function Report({ id, navigate }) {
         <div className="report-actions no-print">
           <button className="btn primary" onClick={() => window.print()}>Print or save PDF</button>
           <button className="btn line" onClick={copyLink}>{copied ? 'Link copied' : 'Copy report link'}</button>
-          <button className="btn line" onClick={() => navigate('/train')}>Train another worker</button>
+          <button className="btn line" onClick={() => navigate('/machines')}>Train another worker</button>
         </div>
 
         <footer className="report-foot mono">

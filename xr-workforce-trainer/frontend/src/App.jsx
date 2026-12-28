@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import Landing from './Landing.jsx';
+import Machines from './Machines.jsx';
 import Training from './Training.jsx';
 import Report from './Report.jsx';
 import HandTest from './HandTest.jsx';
@@ -24,6 +25,7 @@ export default function App() {
   const [path, navigate] = useRoute();
 
   if (path === '/' || path === '') return <Landing navigate={navigate} />;
+  if (path === '/machines') return <Machines navigate={navigate} />;
   if (path === '/train' || path.startsWith('/train/')) return <Training navigate={navigate} />;
   if (path.startsWith('/r/')) return <Report id={decodeURIComponent(path.slice(3))} navigate={navigate} />;
   if (path === '/instructor') return <Instructor navigate={navigate} />;

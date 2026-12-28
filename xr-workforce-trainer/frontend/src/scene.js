@@ -238,7 +238,7 @@ export function createPressScene(canvas, opts = {}) {
   key.shadow.bias = -0.0005;
   scene.add(key);
   // soft fill at 1/3 of key
-  const fill = new THREE.DirectionalLight(0xb8d4ff, ar ? 2.5 : 3.0);
+  const fill = new THREE.DirectionalLight(0xffffff, ar ? 2.5 : 3.0);
   fill.position.set(6, 4, -2);
   scene.add(fill);
 
@@ -600,7 +600,7 @@ export function createPressScene(canvas, opts = {}) {
   scene.add(ctrlPost);
   ctrlPost.add(box(0.7, 1.35, 0.45, steelDark, 0, 0.68, 0)); // cabinet
   ctrlPost.add(box(0.74, 0.08, 0.49, steelMid, 0, 1.38, 0));
-  ctrlPost.add(box(0.58, 0.55, 0.06, mat(0x1b1d21, { metalness: 0.2, roughness: 0.7 }), 0, 1.05, 0.25));
+  ctrlPost.add(box(0.58, 0.55, 0.06, steelDark, 0, 1.05, 0.25));
   // start button with bezel
   const bezel = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.04, 24), amberPaint);
   bezel.rotation.x = Math.PI / 2; bezel.position.set(-0.18, 1.2, 0.3);

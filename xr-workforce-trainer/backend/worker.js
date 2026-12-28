@@ -2,10 +2,8 @@
 // Zero dependencies. Serves /api/* and static frontend assets.
 // The adaptive engine is rule-based and deterministic. No generative AI is used.
 
-const TASK = {
-  id: 'press-precheck',
-  title: 'Power press — pre-start safety check',
-  steps: [
+const MACHINES = {
+  press: { id: 'press-precheck', title: 'Power press — pre-start safety check', steps: [
     { id: 'isolate', label: 'Switch isolator OFF (lock off)', short: 'Isolate', skill: 'Energy isolation' },
     { id: 'visual', label: 'Visual check of parts and leaks', short: 'Visual', skill: 'Pre-start inspection' },
     { id: 'flywheel', label: 'Turn flywheel by hand, check free motion', short: 'Flywheel', skill: 'Pre-start inspection' },
@@ -14,14 +12,59 @@ const TASK = {
     { id: 'footpedal', label: 'Test the foot pedal guard', short: 'Foot pedal', skill: 'Safety device test' },
     { id: 'oil', label: 'Check oil and lubrication points', short: 'Oil', skill: 'Maintenance check' },
     { id: 'estop', label: 'Test the emergency stop', short: 'E-stop', skill: 'Safety device test' },
-  ],
+  ] },
+  lathe: { id: 'lathe-precheck', title: 'Centre lathe — pre-start safety check', steps: [
+    { id: 'isolate', label: 'Switch isolator OFF (lock off)', short: 'Isolate', skill: 'Energy isolation' },
+    { id: 'chuckkey', label: 'Remove chuck key from chuck', short: 'Chuck key', skill: 'Hand tool control' },
+    { id: 'guard', label: 'Close chuck guard', short: 'Guard', skill: 'Machine guarding' },
+    { id: 'visual', label: 'Visual check of bed, ways and tool post', short: 'Visual', skill: 'Pre-start inspection' },
+    { id: 'oil', label: 'Check oil level and lubrication', short: 'Oil', skill: 'Maintenance check' },
+    { id: 'estop', label: 'Test emergency stop', short: 'E-stop', skill: 'Safety device test' },
+  ] },
+  drill: { id: 'drill-precheck', title: 'Pedestal drilling machine — pre-start safety check', steps: [
+    { id: 'isolate', label: 'Switch isolator OFF (lock off)', short: 'Isolate', skill: 'Energy isolation' },
+    { id: 'chuckkey', label: 'Remove chuck key from chuck', short: 'Chuck key', skill: 'Hand tool control' },
+    { id: 'guard', label: 'Close belt guard', short: 'Guard', skill: 'Machine guarding' },
+    { id: 'visual', label: 'Visual check of drill, table and column', short: 'Visual', skill: 'Pre-start inspection' },
+    { id: 'oil', label: 'Check lubrication points', short: 'Oil', skill: 'Maintenance check' },
+    { id: 'estop', label: 'Test emergency stop', short: 'E-stop', skill: 'Safety device test' },
+  ] },
+  grinder: { id: 'grinder-precheck', title: 'Bench grinder — pre-start safety check', steps: [
+    { id: 'isolate', label: 'Switch isolator OFF (lock off)', short: 'Isolate', skill: 'Energy isolation' },
+    { id: 'toolrest', label: 'Set tool rest gap under 3 mm', short: 'Tool rest', skill: 'Machine setup' },
+    { id: 'eyeshield', label: 'Lower eye shield', short: 'Eye shield', skill: 'Personal protection' },
+    { id: 'guard', label: 'Check wheel guard in place', short: 'Guard', skill: 'Machine guarding' },
+    { id: 'visual', label: 'Visual check of wheels and spindle', short: 'Visual', skill: 'Pre-start inspection' },
+    { id: 'estop', label: 'Test emergency stop', short: 'E-stop', skill: 'Safety device test' },
+  ] },
+  moulder: { id: 'moulder-precheck', title: 'Injection moulding machine — pre-start safety check', steps: [
+    { id: 'isolate', label: 'Switch isolator OFF (lock off)', short: 'Isolate', skill: 'Energy isolation' },
+    { id: 'gate', label: 'Close and lock safety gate', short: 'Gate', skill: 'Machine guarding' },
+    { id: 'heater', label: 'Check heater band and temperature', short: 'Heater', skill: 'Process check' },
+    { id: 'visual', label: 'Visual check of clamp unit and hopper', short: 'Visual', skill: 'Pre-start inspection' },
+    { id: 'oil', label: 'Check hydraulic oil level', short: 'Oil', skill: 'Maintenance check' },
+    { id: 'estop', label: 'Test emergency stop', short: 'E-stop', skill: 'Safety device test' },
+  ] },
+  brake: { id: 'brake-precheck', title: 'Hydraulic press brake — pre-start safety check', steps: [
+    { id: 'isolate', label: 'Switch isolator OFF (lock off)', short: 'Isolate', skill: 'Energy isolation' },
+    { id: 'lightcurtain', label: 'Test light curtain', short: 'Light curtain', skill: 'Safety device test' },
+    { id: 'twohand', label: 'Test two-hand control', short: 'Two-hand', skill: 'Safety device test' },
+    { id: 'visual', label: 'Visual check of tooling and back gauge', short: 'Visual', skill: 'Pre-start inspection' },
+    { id: 'oil', label: 'Check hydraulic oil level', short: 'Oil', skill: 'Maintenance check' },
+    { id: 'estop', label: 'Test emergency stop', short: 'E-stop', skill: 'Safety device test' },
+  ] },
 };
+const TASK = MACHINES.press;
+function getTask(machineId) { return MACHINES[machineId] || MACHINES.press; }
 const STEP_IDS = TASK.steps.map((s) => s.id);
 const STEP_MAP = Object.fromEntries(TASK.steps.map((s) => [s.id, s]));
 const PENALTY = { sequence: 10, missed: 15, critical: 25, hint: 5 };
 
 // ---------- grading ----------
-function gradeRound(actions, durationMs) {
+function gradeRound(actions, durationMs, task) {
+  task = task || TASK;
+  const STEP_IDS = task.steps.map((s) => s.id);
+  const STEP_MAP = Object.fromEntries(task.steps.map((s) => [s.id, s]));
   const clean = [];
   const seen = new Set();
   for (const a of Array.isArray(actions) ? actions : []) {
@@ -46,7 +89,7 @@ function gradeRound(actions, durationMs) {
     hintUsed[a.step] = a.hint;
     timeAt[a.step] = a.at;
 
-    if (['flywheel', 'twohand', 'footpedal'].includes(a.step) && !critical) {
+    if (a.step !== 'isolate' && !critical && STEP_IDS.includes('isolate')) {
       if (!status['isolate']) {
         critical = true;
         criticalStep = a.step;
@@ -61,7 +104,7 @@ function gradeRound(actions, durationMs) {
     }
   }
 
-  const stepResults = TASK.steps.map((s) => {
+  const stepResults = task.steps.map((s) => {
     let st;
     if (!status[s.id]) st = 'missed';
     else if (status[s.id] === 'out_of_order') st = 'out_of_order';
@@ -93,7 +136,7 @@ function gradeRound(actions, durationMs) {
   const score = Math.max(0, 100 - deductions);
 
   const accuracy = Math.round(
-    (stepResults.reduce((sum, s) => sum + s.points, 0) / TASK.steps.length) * 100
+    (stepResults.reduce((sum, s) => sum + s.points, 0) / task.steps.length) * 100
   );
 
   const weakSteps = stepResults.filter((s) => s.status !== 'correct').map((s) => s.id);
@@ -109,7 +152,7 @@ function gradeRound(actions, durationMs) {
     score,
     accuracy,
     completed,
-    totalSteps: TASK.steps.length,
+    totalSteps: task.steps.length,
     critical,
     criticalStep,
     seqErrors,
@@ -270,7 +313,7 @@ async function seedSamples(env) {
   }
 }
 
-function buildReportSnapshot({ trainee, task, history, plan, createdAt }) {
+function buildReportSnapshot({ trainee, task, machine, history, plan, createdAt }) {
   const latest = history[history.length - 1];
   const finalResult = latest.result;
   // readiness prefers the latest round, but a critical error in the latest round blocks READY
@@ -297,6 +340,17 @@ function buildReportSnapshot({ trainee, task, history, plan, createdAt }) {
       if (earlier && r && r.status === 'correct') weakSkills.push(st.skill);
     }
   }
+  // rubric scoring (professional competency)
+  const safetySequence = finalResult.critical ? 0 : Math.max(0, 100 - finalResult.seqErrors * 15);
+  const hazardRecognition = 100; // hazard call-outs not tracked in this version
+  const accuracy = finalResult.accuracy || 0;
+  const targetTime = 180;
+  const timeScore = finalResult.durationMs <= targetTime * 1000 ? 100 : Math.max(0, Math.round(100 - ((finalResult.durationMs / 1000 - targetTime) / targetTime) * 100));
+  const recovery = finalResult.critical ? 0 : (history.length > 1 && finalResult.score > first.score ? 100 : 70);
+  const rubricTotal = Math.round(safetySequence * 0.35 + hazardRecognition * 0.25 + accuracy * 0.25 + timeScore * 0.10 + recovery * 0.05);
+  const rubricLevel = rubricTotal >= 90 ? 'Proficient' : rubricTotal >= 75 ? 'Competent' : rubricTotal >= 60 ? 'Developing' : rubricTotal >= 40 ? 'Beginner' : 'Not yet competent';
+  const rubric = { safetySequence, hazardRecognition, accuracy, time: timeScore, recovery, total: rubricTotal, level: rubricLevel };
+
   const trend =
     history.length > 1 && finalResult.score > first.score
       ? 'improved'
@@ -318,6 +372,7 @@ function buildReportSnapshot({ trainee, task, history, plan, createdAt }) {
   return {
     reportId: null,
     createdAt: createdAt || nowIso(),
+    machine: machine || task.id.split('-')[0],
     task: { id: task.id, title: task.title, totalSteps: task.steps.length },
     trainee,
     readiness,
@@ -333,6 +388,7 @@ function buildReportSnapshot({ trainee, task, history, plan, createdAt }) {
     weakSkills: [...new Set(weakSkills)],
     trend,
     nextDrill,
+    rubric,
     adaptationLog: history.map((h) => ({
       roundNo: h.roundNo,
       mode: h.mode,
@@ -478,6 +534,8 @@ async function createSession(env, body) {
   const name = clean(body.name, 60);
   const employeeId = clean(body.employeeId, 30) || 'NA';
   const plant = clean(body.plant, 60) || 'Press Shop 2 · Indore';
+  const machineId = clean(body.machine, 30) || 'press';
+  const task = getTask(machineId);
   if (name.length < 2) return json({ error: 'Name is required (2 characters or more).' }, 400);
   const tId = crypto.randomUUID();
   const sId = crypto.randomUUID();
@@ -486,11 +544,12 @@ async function createSession(env, body) {
   await env.DB.prepare('INSERT INTO trainees (id,name,employee_id,plant,is_sample,created_at) VALUES (?,?,?,?,0,?)')
     .bind(tId, name, employeeId, plant, ts).run();
   await env.DB.prepare('INSERT INTO sessions (id,trainee_id,task_id,round,plan_json,status,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?)')
-    .bind(sId, tId, TASK.id, 0, JSON.stringify(plan), 'active', ts, ts).run();
+    .bind(sId, tId, task.id, 0, JSON.stringify(plan), 'active', ts, ts).run();
   return json({
     sessionId: sId,
     trainee: { id: tId, name, employeeId, plant },
-    task: TASK,
+    task: task,
+    machine: machineId,
     round: 1,
     plan,
   }, 201);
@@ -503,11 +562,13 @@ async function getSession(env, sessionId) {
   const rounds = (await env.DB.prepare('SELECT round_no AS roundNo, mode, result_json, duration_ms AS durationMs, created_at AS createdAt FROM rounds WHERE session_id = ? ORDER BY round_no').bind(sessionId).all()).results
     .map((r) => ({ roundNo: r.roundNo, mode: r.mode, result: JSON.parse(r.result_json), durationMs: r.durationMs, createdAt: r.createdAt }));
   const report = await env.DB.prepare('SELECT id FROM reports WHERE session_id = ? ORDER BY created_at DESC LIMIT 1').bind(sessionId).first();
+  const task = getTask(session.task_id);
   return json({
     sessionId,
     status: session.status,
     trainee: { id: trainee.id, name: trainee.name, employeeId: trainee.employeeId, plant: trainee.plant },
-    task: TASK,
+    task: task,
+    machine: session.task_id,
     rounds,
     round: rounds.length,
     plan: JSON.parse(session.plan_json || '{}'),
@@ -523,7 +584,8 @@ async function submitRound(env, sessionId, body) {
   const roundNo = (lastRow?.n || 0) + 1;
   if (roundNo > 4) return json({ error: 'Maximum rounds reached.' }, 409);
   const currentPlan = JSON.parse(session.plan_json || '{}');
-  const result = gradeRound(body.actions, body.durationMs);
+  const task = getTask(session.task_id);
+  const result = gradeRound(body.actions, body.durationMs, task);
 
   // Mastery check: over the time limit counts as not ready for a clean pass
   if (currentPlan.mode === 'challenge' && currentPlan.timeLimitSec && result.durationMs > currentPlan.timeLimitSec * 1000 && result.readiness === 'READY') {
@@ -560,9 +622,11 @@ async function finishSession(env, sessionId) {
   const rows = (await env.DB.prepare('SELECT round_no AS roundNo, mode, result_json, duration_ms AS durationMs FROM rounds WHERE session_id = ? ORDER BY round_no').bind(sessionId).all()).results;
   if (rows.length === 0) return json({ error: 'Complete at least one round before finishing.' }, 400);
   const history = rows.map((r) => ({ roundNo: r.roundNo, mode: r.mode, result: JSON.parse(r.result_json), durationMs: r.durationMs }));
+  const task = getTask(session.task_id);
   const snapshot = buildReportSnapshot({
     trainee,
-    task: TASK,
+    task: task,
+    machine: session.task_id,
     history,
     plan: JSON.parse(session.plan_json || '{}'),
   });
@@ -602,6 +666,7 @@ async function instructorOverview(env) {
       weakSkills: snap.weakSkills || [], totalDurationMs: snap.totalDurationMs || 0,
       criticalEver: (snap.adaptationLog || []).some((a) => a.critical),
       aiSource: (snap.aiNote && snap.aiNote.source) || 'rule-based',
+      machine: r.snapshot_json ? (JSON.parse(r.snapshot_json).machine || 'press') : 'press',
     };
   });
   const n = reports.length;

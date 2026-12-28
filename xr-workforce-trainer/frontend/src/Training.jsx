@@ -1,13 +1,21 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPressScene } from './scene.js';
+import { createGenericScene } from './genericScene.js';
 import { api } from './api.js';
-import { TASK, STEP_IDS, STEP_MAP } from './task.js';
+import { getMachine } from './data/machines/index.js';
+import { scoreAttempt } from './scoring/rubric.js';
 import { MODE, READINESS, STATUS, fmtMs } from './format.js';
 import { Logo, ScoreRing, StatusChip, ReadinessChip } from './Bits.jsx';
 
 const STORAGE_KEY = 'xwt-session-v1';
 
 export default function Training({ navigate }) {
+  const params = new URLSearchParams(window.location.search);
+  const machineId = params.get('machine') || 'press';
+  const machine = getMachine(machineId);
+  const TASK = { id: machine.id + '-precheck', title: machine.name + ' — pre-start safety check', steps: machine.steps };
+  const STEP_IDS = machine.steps.map((s) => s.id);
+  const STEP_MAP = Object.fromEntries(machine.steps.map((s) => [s.id, s]));
   const [phase, setPhase] = useState('loading'); // loading | form | run | result
   const [drillMode, setDrillMode] = useState(typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('arTest') === '1' ? 'ar' : 'firstperson'); // ar | firstperson
   const [arMode, setArMode] = useState(false);
@@ -88,7 +96,7 @@ export default function Training({ navigate }) {
       // auto-start a session for the AR test route
       (async () => {
         try {
-          const d = await api.createSession({ name: 'AR Test', employeeId: '', plant: 'Press Shop 2 · Indore' });
+          const d = await api.createSession({ name: 'AR Test', employeeId: '', plant: 'Press Shop 2 · Indore', machine: machineId });
           localStorage.setItem(STORAGE_KEY, d.sessionId);
           beginRun(d.sessionId, d.trainee, d.plan, 1, true);
         } catch (e) {
@@ -129,15 +137,22 @@ export default function Training({ navigate }) {
     try {
       const isAr = drillMode === 'ar';
       setArMode(isAr);
-      ctrl = createPressScene(canvasRef.current, {
+      const sceneOpts = {
         mode: 'train',
         ar: isAr,
+        machine: machineId,
+        stepIds: STEP_IDS,
         onAction: (id) => actionRef.current && actionRef.current(id),
         vrContainer: vrRef.current,
         onArFallback: (note) => { setArFallbackNote(note); setDrillMode('firstperson'); setArMode(false); },
         onHandStatus: (s) => { setHandStatus(s === 'slow' ? 'Hand tracking was slow, switched to tap.' : s === 'unavailable' ? 'Hand tracking unavailable on this device.' : ''); },
         onPlaced: () => setArPlaced(true),
-      });
+      };
+      if (machineId === 'press') {
+        ctrl = createPressScene(canvasRef.current, sceneOpts);
+      } else {
+        ctrl = createGenericScene(canvasRef.current, sceneOpts);
+      }
       sceneRef.current = ctrl;
       ctrl.resetRound(planRef.current);
     } catch (e) {
@@ -193,8 +208,8 @@ export default function Training({ navigate }) {
     const action = { step: id, at, hint: usedHint };
     const expected = STEP_IDS.find((s) => !prev.some((a) => a.step === s));
 
-    // critical: a moving part tested before isolation
-    if (['flywheel', 'twohand', 'footpedal'].includes(id)) {
+    // critical: any step before isolation (only for machines that have isolate)
+    if (id !== 'isolate' && STEP_IDS.includes('isolate')) {
       const missing = ['isolate'].filter((s) => !prev.some((a) => a.step === s));
       if (missing.length > 0) {
         actionsRef.current = [...prev, action];
@@ -222,7 +237,7 @@ export default function Training({ navigate }) {
     if (id === expected) showToast({ kind: 'good', text: `${STEP_MAP[id].short} — recorded in order` });
     else showToast({ kind: 'bad', text: `Out of order — ${STEP_MAP[id].short} was done before ${STEP_MAP[expected].short}` });
 
-    if (actionsRef.current.length === TASK.steps.length) {
+    if (actionsRef.current.length === machine.steps.length) {
       setTimeout(() => submitRef.current && submitRef.current(), 650);
     }
   }
@@ -289,6 +304,7 @@ export default function Training({ navigate }) {
         name: form.name.trim(),
         employeeId: form.employeeId.trim(),
         plant: form.plant.trim(),
+        machine: machineId,
       });
       localStorage.setItem(STORAGE_KEY, d.sessionId);
       beginRun(d.sessionId, d.trainee, d.plan, 1, true);
@@ -344,7 +360,7 @@ export default function Training({ navigate }) {
           <div className="form-card">
             <h1 className="display form-title">New trainee.</h1>
             <p className="lead">
-              {TASK.title}. The worker performs 8 steps in 3D. The system grades the run, adapts the next round and
+              {TASK.title}. The worker performs {machine.steps.length} steps in 3D. The system grades the run, adapts the next round and
               produces the competency report.
             </p>
             <div className="field">
@@ -435,7 +451,7 @@ export default function Training({ navigate }) {
             <aside className="ar-strip" onClick={() => setArExpanded((v) => !v)}>
               <span className="ar-strip-current">{expected ? STEP_MAP[expected].short : 'Done'}{hintText ? ` — ${hintText}` : ''}</span>
               <span className="ar-strip-steps">
-                {TASK.steps.map((s, i) => (
+                {machine.steps.map((s, i) => (
                   <span key={s.id} className={`ar-strip-step ${done.includes(s.id) ? 'is-done' : s.id === expected ? 'is-next' : ''}`}>{done.includes(s.id) ? '✓' : i + 1}</span>
                 ))}
               </span>
