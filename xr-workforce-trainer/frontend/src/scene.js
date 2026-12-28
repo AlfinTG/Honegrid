@@ -208,7 +208,7 @@ export function createPressScene(canvas, opts = {}) {
   const standDist = framingDist(1);
   window.__honegridStandDist = standDist;
   if (ar) camera.position.set(0, 1.5, 0);
-  else camera.position.set(0, 1.55, framingDist(1));
+  else { camera.position.set(0, 1.6, 2.8); camera.lookAt(0, 1.8, 0); }
 
   const rig = new THREE.Group();
   rig.add(camera);
@@ -307,9 +307,8 @@ export function createPressScene(canvas, opts = {}) {
   const rustDiff = loadTintedTex('/textures/rust_coarse_diff.jpg', 0x8a5a3a, 1, 1);
   const rustNor = loadTexL('/textures/rust_coarse_nor.jpg', 1, 1);
   const rustRough = loadTexL('/textures/rust_coarse_rough.jpg', 1, 1);
-  const floorDiff = loadTintedTex('/textures/concrete_diff.jpg', 0x888888, 4, 4);
-  const floorNor = loadTexL('/textures/concrete_nor.jpg', 4, 4);
-  const floorRough = loadTexL('/textures/concrete_rough.jpg', 4, 4);
+
+  const floorDiff = loadTintedTex('/textures/metal_plate_diff.jpg', 0x888888, 4, 4);
   const rubberDiff = loadTintedTex('/textures/rubber_diff.jpg', 0x1a1a1a, 3, 3);
   const rubberNor = loadTexL('/textures/rubber_nor.jpg', 3, 3);
   const rubberRough = loadTexL('/textures/rubber_rough.jpg', 3, 3);
@@ -317,7 +316,7 @@ export function createPressScene(canvas, opts = {}) {
   // ---- floor (contact shadow in AR) ----
   let floor = null;
   if (!ar) {
-    floor = new THREE.Mesh(new THREE.CircleGeometry(16, 64), new THREE.MeshStandardMaterial({ color: 0x888888, metalness: 0.1, roughness: 0.9, map: floorDiff, normalMap: floorNor, roughnessMap: floorRough }));
+    floor = new THREE.Mesh(new THREE.CircleGeometry(16, 64), new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.1, roughness: 0.9, map: floorDiff }));
     floor.rotation.x = -Math.PI / 2;
     floor.receiveShadow = true;
     scene.add(floor);
@@ -341,22 +340,21 @@ export function createPressScene(canvas, opts = {}) {
 
   // ---- materials (dark industrial slate grey) ----
   // slate grey body: use normal/roughness/metalness maps for surface detail, but control colour with base colour (diffuse map is too dark/brown)
-  // base colour set to white so the tinted diffuse map provides the full colour
-  const steelDark = mat(0xffffff, { metalness: 0.15, roughness: 0.6, map: paintedDiff, normalMap: paintedNor, roughnessMap: paintedRough, metalnessMap: paintedMetal });
-  const steelMid = mat(0xffffff, { metalness: 0.15, roughness: 0.55, map: paintedDiff, normalMap: paintedNor, roughnessMap: paintedRough, metalnessMap: paintedMetal });
-  const steelLight = mat(0xffffff, { metalness: 0.85, roughness: 0.3, map: steelDiff, normalMap: steelNor, roughnessMap: steelRough, metalnessMap: steelMetal });
-  const oiledSteel = mat(0xffffff, { metalness: 0.85, roughness: 0.35, map: steelDiff, normalMap: steelNor, roughnessMap: steelRough, metalnessMap: steelMetal });
-  const amberPaint = mat(0xffffff, { metalness: 0.15, roughness: 0.6, map: paintedDiff, normalMap: paintedNor, roughnessMap: paintedRough, metalnessMap: paintedMetal });
-  const rubber = mat(0xffffff, { metalness: 0.05, roughness: 0.95, map: rubberDiff, normalMap: rubberNor, roughnessMap: rubberRough });
-  const rust = mat(0xffffff, { metalness: 0.3, roughness: 0.85, map: rustDiff, normalMap: rustNor, roughnessMap: rustRough });
+  // smooth painted cast iron (no photo map) for body panels, frame, columns, ram
+  const steelDark = mat(0x46525c, { metalness: 0.15, roughness: 0.6 });
+  const steelMid = mat(0x505c68, { metalness: 0.15, roughness: 0.55 });
+  const amberPaint = mat(0x5a6570, { metalness: 0.15, roughness: 0.6 });
+  // bare steel only on ram face, bolster, flywheel rim, fasteners
+  const steelLight = mat(0xb0b8c0, { metalness: 0.85, roughness: 0.3 });
+  const oiledSteel = mat(0x8890a0, { metalness: 0.85, roughness: 0.35 });
+  const rubber = mat(0x1a1a1a, { metalness: 0.05, roughness: 0.95 });
+  const rust = mat(0x5a4a3a, { metalness: 0.3, roughness: 0.85 });
   const cream = mat(0xe4dccb, { metalness: 0.05, roughness: 0.92 });
   const yellow = mat(0xd9a441, { metalness: 0.3, roughness: 0.5 });
-  const redPaintDiff = loadTintedTex('/textures/metal_plate_diff.jpg', 0x9a1a1a, 1.5, 1.5);
-  const redPaint = mat(0xffffff, { metalness: 0.2, roughness: 0.55, map: redPaintDiff, normalMap: paintedNor, roughnessMap: paintedRough, metalnessMap: paintedMetal });
+  const redPaint = mat(0x9a1a1a, { metalness: 0.2, roughness: 0.55 });
   const blackMatte = mat(0x1a1a1a, { metalness: 0.1, roughness: 0.85 });
-  const yellowPowderDiff = loadTintedTex('/textures/metal_plate_diff.jpg', 0xd9a441, 1.5, 1.5);
-  const yellowPowder = mat(0xffffff, { metalness: 0.2, roughness: 0.45, map: yellowPowderDiff, normalMap: paintedNor, roughnessMap: paintedRough, metalnessMap: paintedMetal });
-
+  const yellowPowder = mat(0xd9a441, { metalness: 0.2, roughness: 0.45 });
+    // diamond-plate texture only on walkway floor, step plate, base plinth
   const arScale = 1;
   // ---- press machine: real C-frame power press, ~100 ton (Rajesh RCP-100T spec) ----
   // Overall 1.85 (W) x 1.825 (D) x 3.05 (H) m, bolster 0.914 x 0.635 m, shut height 0.483 m,
@@ -480,21 +478,10 @@ export function createPressScene(canvas, opts = {}) {
   const flywheelRim = new THREE.Mesh(new THREE.TorusGeometry(0.508, 0.04, 12, 48), steelLight);
   flywheelRim.rotation.z = Math.PI / 2;
   flywheelGroup.add(flywheelRim);
-  // flywheel guard: full wire-mesh cage around the flywheel
-  const guardCageMat = new THREE.MeshBasicMaterial({ color: 0xb8c0cc, wireframe: true, transparent: true, opacity: 0.4 });
-  const cageFront = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.3, 8, 8), guardCageMat);
-  cageFront.position.set(0, 0, 0.14);
-  flywheelGroup.add(cageFront);
-  const cageBack = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.3, 8, 8), guardCageMat);
-  cageBack.position.set(0, 0, -0.14);
-  flywheelGroup.add(cageBack);
-  // cage frame (steel bars)
-  for (const z of [0.14, -0.14]) {
-    flywheelGroup.add(box(1.3, 0.04, 0.04, steelMid, 0, 0.65, z));
-    flywheelGroup.add(box(1.3, 0.04, 0.04, steelMid, 0, -0.65, z));
-    flywheelGroup.add(box(0.04, 1.3, 0.04, steelMid, 0.65, 0, z));
-    flywheelGroup.add(box(0.04, 1.3, 0.04, steelMid, -0.65, 0, z));
-  }
+  // flywheel guard: solid steel ring (was wireframe cage, removed for realism)
+  const hubGuard = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.04, 8, 32), steelMid);
+  hubGuard.rotation.x = Math.PI / 2;
+  flywheelGroup.add(hubGuard);
   // crankshaft behind flywheel
   const crank = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.9, 16), steelMid);
   crank.rotation.z = Math.PI / 2; crank.position.set(0.95, 2.35, -0.25);
@@ -609,16 +596,11 @@ export function createPressScene(canvas, opts = {}) {
   const guardPivot = new THREE.Group();
   guardPivot.position.set(0, 1.62, 0.78);
   press.add(guardPivot);
-  const meshPanel = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.8), new THREE.MeshStandardMaterial({
-    color: 0x8a93a0, transparent: true, opacity: 0.12, side: THREE.DoubleSide, metalness: 0.5, roughness: 0.5,
-  }));
-  meshPanel.position.y = -0.4;
-  guardPivot.add(meshPanel);
-  // visible wire mesh
-  const wireMat = new THREE.MeshBasicMaterial({ color: 0xb8c0cc, wireframe: true, transparent: true, opacity: 0.5 });
-  const wireMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.8, 6, 4), wireMat);
-  wireMesh.position.y = -0.4; wireMesh.position.z = 0.01;
-  guardPivot.add(wireMesh);
+  // (transparent mesh panel removed - was see-through, replaced by solid panel above)
+  // solid mesh panel (was transparent wireframe, replaced for realism)
+  const meshPanel2 = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.8), new THREE.MeshStandardMaterial({ color: 0x8a93a0, metalness: 0.3, roughness: 0.6, side: THREE.DoubleSide }));
+  meshPanel2.position.y = -0.4; meshPanel2.position.z = 0.01;
+  guardPivot.add(meshPanel2);
   guardPivot.add(box(1.48, 0.07, 0.07, amberPaint, 0, -0.02, 0));
   guardPivot.add(box(1.48, 0.07, 0.07, amberPaint, 0, -1.12, 0));
   guardPivot.add(box(0.07, 1.16, 0.07, amberPaint, -0.72, -0.56, 0));
@@ -1243,6 +1225,13 @@ export function createPressScene(canvas, opts = {}) {
 
     if (controls.enabled) controls.update();
     else if (!renderer.xr.isPresenting && controls.autoRotate) controls.update();
+
+    // idle sway: 1-2 degree slow movement so it feels like a person standing
+    if (!ar && !renderer.xr.isPresenting) {
+      const t = performance.now() * 0.0003;
+      camera.rotation.y += Math.sin(t) * 0.0003;
+      camera.rotation.x += Math.cos(t * 0.7) * 0.0002;
+    }
 
     renderer.render(scene, camera);
   });

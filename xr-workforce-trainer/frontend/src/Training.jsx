@@ -9,7 +9,7 @@ const STORAGE_KEY = 'xwt-session-v1';
 
 export default function Training({ navigate }) {
   const [phase, setPhase] = useState('loading'); // loading | form | run | result
-  const [drillMode, setDrillMode] = useState('ar'); // ar | firstperson
+  const [drillMode, setDrillMode] = useState(typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('arTest') === '1' ? 'ar' : 'firstperson'); // ar | firstperson
   const [arMode, setArMode] = useState(false);
   const [arFallbackNote, setArFallbackNote] = useState('');
   const [arPlaced, setArPlaced] = useState(false);
@@ -427,7 +427,7 @@ export default function Training({ navigate }) {
         {arMode && !arPlaced && (
           <div className="ar-place-hint">Point the phone at the floor, then tap once to place the machine.</div>
         )}
-        {arFallbackNote && <div className="ar-fallback-note">{arFallbackNote}</div>}
+        {arFallbackNote && (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('arTest') === '1') && <div className="ar-fallback-note">{arFallbackNote}</div>}
         {handStatus && <div className="ar-fallback-note">{handStatus}</div>}
 
         {phase === 'run' && (
