@@ -138,9 +138,9 @@ export function createPressScene(canvas, opts = {}) {
   scene.add(rig);
 
   // ---- lights ----
-  scene.add(new THREE.HemisphereLight(0xcfe0f5, 0x2a2418, ar ? 2.4 : 2.8));
-  const key = new THREE.DirectionalLight(0xfff1dc, ar ? 3.5 : 4.0);
-  key.position.set(-5.5, 9, 6.5);
+  scene.add(new THREE.HemisphereLight(0xcfe0f5, 0x2a2418, ar ? 1.2 : 1.4));
+  const key = new THREE.DirectionalLight(0xfff1dc, ar ? 4.2 : 4.8);
+  key.position.set(-6.0, 10, 5.5);
   key.castShadow = true;
   key.shadow.mapSize.set(1024, 1024);
   key.shadow.camera.left = -7; key.shadow.camera.right = 7;
@@ -283,7 +283,7 @@ export function createPressScene(canvas, opts = {}) {
   flywheel.rotation.z = Math.PI / 2;
   flywheel.castShadow = true;
   flywheelGroup.add(flywheel);
-  const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.3, 20), amberPaint);
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.3, 20), steelLight);
   hub.rotation.z = Math.PI / 2;
   flywheelGroup.add(hub);
   for (let i = 0; i < 6; i++) {
@@ -291,6 +291,10 @@ export function createPressScene(canvas, opts = {}) {
     spoke.rotation.x = (i * Math.PI) / 3;
     flywheelGroup.add(spoke);
   }
+  // hub guard (open cage around the hub)
+  const hubGuard = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.02, 8, 24), steelMid);
+  hubGuard.rotation.z = Math.PI / 2;
+  flywheelGroup.add(hubGuard);
   // crankshaft behind flywheel
   const crank = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.9, 16), steelMid);
   crank.rotation.z = Math.PI / 2; crank.position.set(0.95, 2.35, -0.25);
@@ -326,10 +330,6 @@ export function createPressScene(canvas, opts = {}) {
   const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.1), new THREE.MeshBasicMaterial({ map: plateTex }));
   plate.position.set(0.72, 2.4, 0.76);
   press.add(plate);
-  // cable
-  const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.6, 8), rubber);
-  cable.position.set(1.4, 0.8, 0.9); cable.rotation.z = 0.4;
-  press.add(cable);
   // lubrication point (oil)
   const oilPoint = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.06, 16), mat(0x1b1d21, { metalness: 0.4, roughness: 0.4 }));
   oilPoint.rotation.x = Math.PI / 2; oilPoint.position.set(-0.72, 1.1, 0.76);
@@ -375,7 +375,7 @@ export function createPressScene(canvas, opts = {}) {
 
   // ---- isolator post (left) ----
   const isoPost = new THREE.Group();
-  isoPost.position.set(-1.0, 0, 0.6);
+  isoPost.position.set(-1.25, 0, 0.35);
   scene.add(isoPost);
   isoPost.add(box(0.4, 1.25, 0.32, steelDark, 0, 0.62, 0));
   isoPost.add(box(0.48, 0.06, 0.4, steelMid, 0, 1.28, 0));
@@ -390,9 +390,10 @@ export function createPressScene(canvas, opts = {}) {
   isoLever.add(knob);
   isoLever.rotation.z = 0.35; // ON (up)
   const isoLampMat = new THREE.MeshStandardMaterial({ color: 0xb88a3c, emissive: 0x6a4a1a, emissiveIntensity: 0.6, roughness: 0.6, metalness: 0.7 });
-  const isoLamp = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.05, 20), isoLampMat);
-  isoLamp.rotation.x = Math.PI / 2; isoLamp.position.set(0, 1.05, 0.2);
+  const isoLamp = new THREE.Mesh(new THREE.SphereGeometry(0.05, 16, 16), isoLampMat);
+  isoLamp.position.set(0, 1.05, 0.2);
   isoPost.add(isoLamp);
+  isoPost.add(box(0.12, 0.12, 0.04, steelDark, 0, 1.05, 0.16));
 
   // ---- control cabinet (right) ----
   const ctrlPost = new THREE.Group();
@@ -403,30 +404,30 @@ export function createPressScene(canvas, opts = {}) {
   ctrlPost.add(box(0.58, 0.55, 0.06, mat(0x1b1d21, { metalness: 0.2, roughness: 0.7 }), 0, 1.05, 0.25));
   // start button with bezel
   const bezel = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.04, 24), amberPaint);
-  bezel.rotation.x = Math.PI / 2; bezel.position.set(0, 1.15, 0.3);
+  bezel.rotation.x = Math.PI / 2; bezel.position.set(-0.18, 1.2, 0.3);
   ctrlPost.add(bezel);
   const startBtnMat = new THREE.MeshStandardMaterial({ color: 0x3a1512, emissive: 0x000000, emissiveIntensity: 0, roughness: 0.3 });
   const startBtn = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.06, 24), startBtnMat);
-  startBtn.rotation.x = Math.PI / 2; startBtn.position.set(0, 1.15, 0.33);
+  startBtn.rotation.x = Math.PI / 2; startBtn.position.set(-0.18, 1.2, 0.33);
   ctrlPost.add(startBtn);
   const powerLampMat = new THREE.MeshStandardMaterial({ color: 0x3a1512, emissive: 0x000000, emissiveIntensity: 0, roughness: 0.3 });
   const powerLamp = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.04, 20), powerLampMat);
-  powerLamp.rotation.x = Math.PI / 2; powerLamp.position.set(0.22, 1.2, 0.29);
+  powerLamp.rotation.x = Math.PI / 2; powerLamp.position.set(0.18, 1.2, 0.29);
   ctrlPost.add(powerLamp);
   const powerGlow = new THREE.PointLight(0x39e07a, 0, 3.2, 2);
-  powerGlow.position.set(0.22, 1.2, 0.45);
+  powerGlow.position.set(0.18, 1.2, 0.45);
   ctrlPost.add(powerGlow);
   // E-stop
   const estop = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.09, 24), mat(0xd92b1c, { metalness: 0.25, roughness: 0.35, emissive: 0x4a0a06, emissiveIntensity: 0.6 }));
-  estop.rotation.x = Math.PI / 2; estop.position.set(-0.2, 1.15, 0.3);
+  estop.rotation.x = Math.PI / 2; estop.position.set(0, 1.25, 0.32);
   ctrlPost.add(estop);
 
   // two-hand control buttons on control cabinet front
   const thLeft = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.06, 20), new THREE.MeshStandardMaterial({ color: 0x3a1512, emissive: 0x000000, emissiveIntensity: 0, roughness: 0.3 }));
-  thLeft.rotation.x = Math.PI / 2; thLeft.position.set(-0.16, 1.0, 0.33);
+  thLeft.rotation.x = Math.PI / 2; thLeft.position.set(-0.15, 0.92, 0.33);
   ctrlPost.add(thLeft);
   const thRight = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.06, 20), new THREE.MeshStandardMaterial({ color: 0x3a1512, emissive: 0x000000, emissiveIntensity: 0, roughness: 0.3 }));
-  thRight.rotation.x = Math.PI / 2; thRight.position.set(0.16, 1.0, 0.33);
+  thRight.rotation.x = Math.PI / 2; thRight.position.set(0.15, 0.92, 0.33);
   ctrlPost.add(thRight);
 
   // ---- glove stand (left) ----
@@ -454,14 +455,14 @@ export function createPressScene(canvas, opts = {}) {
   const scale = arScale;
   const zoff = ar ? -standDist : 0;
   const anchors = {
-    isolate: new THREE.Vector3(-1.9 * scale, 1.28 * scale, 0.6 * scale).add(new THREE.Vector3(0, 0, zoff)),
+    isolate: new THREE.Vector3(-1.25 * scale, 1.28 * scale, 0.35 * scale).add(new THREE.Vector3(0, 0, zoff)),
     visual: new THREE.Vector3(0 * scale, 1.0 * scale, 0.2 * scale).add(new THREE.Vector3(0, 0, zoff)),
     flywheel: new THREE.Vector3(1.35 * scale, 2.35 * scale, -0.25 * scale).add(new THREE.Vector3(0, 0, zoff)),
     guard: new THREE.Vector3(0 * scale, 1.62 * scale, 0.78 * scale).add(new THREE.Vector3(0, 0, zoff)),
-    twohand: new THREE.Vector3(1.9 * scale, 1.15 * scale, 0.33 * scale).add(new THREE.Vector3(0, 0, zoff)),
+    twohand: new THREE.Vector3(1.0 * scale, 0.94 * scale, 0.92 * scale).add(new THREE.Vector3(0, 0, zoff)),
     footpedal: new THREE.Vector3(-0.6 * scale, 0.15 * scale, 1.0 * scale).add(new THREE.Vector3(0, 0, zoff)),
     oil: new THREE.Vector3(-0.72 * scale, 1.1 * scale, 0.76 * scale).add(new THREE.Vector3(0, 0, zoff)),
-    estop: new THREE.Vector3(1.7 * scale, 1.15 * scale, 0.3 * scale).add(new THREE.Vector3(0, 0, zoff)),
+    estop: new THREE.Vector3(1.0 * scale, 1.25 * scale, 0.95 * scale).add(new THREE.Vector3(0, 0, zoff)),
   };
 
   const LABEL_OFFSET = {
@@ -481,7 +482,7 @@ export function createPressScene(canvas, opts = {}) {
     STEP_IDS.forEach((id) => {
       const g = new THREE.Group();
       if (anchors[id]) g.position.copy(anchors[id]);
-      const hit = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 12), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
+      const hit = new THREE.Mesh(new THREE.SphereGeometry(0.20, 12, 12), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
       hit.userData.stepId = id;
       targets.push(hit);
       g.add(hit);
@@ -991,6 +992,7 @@ export function createPressScene(canvas, opts = {}) {
     const r = canvas.getBoundingClientRect();
     return { x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height };
   }
+
 
   return { setPlan, resetRound, markDone, screenPoint, lock: () => { state.locked = true; }, unlock: () => { state.locked = false; }, dispose, resetVisuals, isAr: ar };
 }

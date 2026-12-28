@@ -324,6 +324,7 @@ function buildReportSnapshot({ trainee, task, history, plan, createdAt }) {
     score: finalResult.score,
     accuracy: finalResult.accuracy,
     critical: finalResult.critical,
+    criticalStep: finalResult.criticalStep,
     rounds: history.length,
     durationMs: finalResult.durationMs,
     totalDurationMs: history.reduce((a, h) => a + (h.durationMs || 0), 0),
@@ -373,7 +374,8 @@ function ruleBasedCoach(snap) {
   const weakLabels = finalSteps.filter((s) => s.status !== 'correct').map((s) => s.label);
   const weakSkills = snap.weakSkills || [];
   if (snap.critical) {
-    actions.push('Start the next shift with a supervised repeat of the full order: isolate, then visual, flywheel, guard, two-hand, foot pedal, oil, E-stop.');
+    const cs = snap.criticalStep ? (STEP_MAP[snap.criticalStep] ? STEP_MAP[snap.criticalStep].short : snap.criticalStep) : 'a moving part';
+    actions.push(`Critical safety error: ${cs} was tested before isolation. Next shift: supervised repeat, isolate first, then every check in order.`);
   }
   if (weakLabels.length > 0) {
     actions.push(`Run the adapted drill on ${weakLabels.slice(0, 3).join(', ')} with hints on before the worker starts the press.`);
