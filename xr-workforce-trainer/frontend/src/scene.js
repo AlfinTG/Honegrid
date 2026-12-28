@@ -737,6 +737,46 @@ export function createPressScene(canvas, opts = {}) {
     return Math.max(dv, dh) * 1.10;
   }
   let userMoved = false;
+  let pressFrameTarget = new THREE.Vector3(0, 1.825, 0);
+  let pressFrameEyeY = 2.425;
+  let pressFrameCenterZ = 0;
+  let pressFrameCenterX = 0;
+  let pressFrameCorners = [];
+  function pressFrameDistance(aspect) {
+    press.updateWorldMatrix(true, true);
+    const box = new THREE.Box3().setFromObject(press);
+    const center = box.getCenter(new THREE.Vector3());
+    const size = box.getSize(new THREE.Vector3());
+    const target = center.clone();
+    target.y = center.y + Math.min(0.2, size.y * 0.1);
+    const eyeY = target.y + Math.max(0.6, size.y * 0.3);
+    const corners = [];
+    for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z of [box.min.z, box.max.z]) corners.push(new THREE.Vector3(x, y, z));
+    pressFrameCorners = corners;
+    const tmpCam = new THREE.PerspectiveCamera(70, aspect, 0.1, 80);
+    tmpCam.updateProjectionMatrix();
+    function ok(d) {
+      tmpCam.position.set(center.x, eyeY, center.z + d);
+      tmpCam.lookAt(target);
+      tmpCam.updateMatrixWorld();
+      tmpCam.updateProjectionMatrix();
+      const proj = new THREE.Matrix4().multiplyMatrices(tmpCam.projectionMatrix, tmpCam.matrixWorldInverse);
+      for (const c of corners) {
+        const v = c.clone().applyMatrix4(proj);
+        if (v.x < -0.9 || v.x > 0.9) return false;
+        if (v.y < -0.75 || v.y > 0.75) return false;
+      }
+      return true;
+    }
+    let lo = 0.5, hi = 60;
+    while (!ok(hi) && hi < 400) hi *= 2;
+    for (let i = 0; i < 48; i++) { const m = (lo + hi) / 2; if (ok(m)) hi = m; else lo = m; }
+    pressFrameTarget = target;
+    pressFrameEyeY = eyeY;
+    pressFrameCenterX = center.x;
+    pressFrameCenterZ = center.z;
+    return hi;
+  }
   function frameCamera() {
     if (!isTrain || ar) return;
     const aspect = Math.max(0.1, camera.aspect);
@@ -745,9 +785,9 @@ export function createPressScene(canvas, opts = {}) {
     controls.minDistance = 1.0;
     controls.maxDistance = narrow ? 20 : 12;
     if (!userMoved) {
-      const d = framingDist(aspect);
-      camera.position.set(0, 2.425, d);
-      controls.target.set(0, 1.825, 0);
+      const d = pressFrameDistance(aspect);
+      camera.position.set(pressFrameCenterX, pressFrameEyeY, pressFrameCenterZ + d);
+      controls.target.copy(pressFrameTarget);
     }
     camera.updateProjectionMatrix();
     controls.update();
