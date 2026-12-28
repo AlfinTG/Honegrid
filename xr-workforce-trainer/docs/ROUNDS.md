@@ -67,6 +67,6 @@ One entry per loop turn. Score is a strict hackathon judge score out of 10.
 - **Biggest gap against IND-03:** Machines did not fill the frame and sat with empty sky above them; interaction risked being a click-the-dot game.
 - **Change:** Reframed all six machines to fill about 65-75% of height and sit in the lower third, with visible amber touch targets on machine parts and numbered dock buttons as fallback. Captured framing screenshots for all six and a touch-completion proof.
 - **Verified:** Desktop screenshots show press, lathe, drill, grinder, moulder and brake framed without a large empty band; moulder step 1 completed by touching its hotspot shows "Isolate — recorded in order" with step 1 marked done; report `SF59J2V95` came from a run whose steps were triggered through the scene touch path. Build passes; bundle `index-Dk8I2HJ0.js`.
-- **Commit:** TBD
+- **Commit:** 55b90d1
 - **Bundle:** `index-Dk8I2HJ0.js`
 - **Unproven:** True 390 px captures and real-phone AR placement, hit-test and anchors.
