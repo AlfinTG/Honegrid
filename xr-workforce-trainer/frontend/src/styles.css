@@ -186,6 +186,36 @@ h1, h2, h3, p, ul, ol { margin: 0; }
 .train-stage { position: relative; flex: 1; min-height: 0; overflow: hidden; background: radial-gradient(110% 90% at 55% 40%, #152a3a 0%, #0c1822 58%, #080f16 100%); }
 .scene-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 
+/* AR mode */
+.ar-stage { background: transparent; }
+.ar-place-hint {
+  position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  padding: 12px 18px; border-radius: 999px; background: rgba(10, 11, 13, 0.85); color: #f4f1ea;
+  font-size: 14px; z-index: 6; pointer-events: none; text-align: center; max-width: 80vw;
+}
+.ar-fallback-note {
+  position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
+  padding: 8px 14px; border-radius: 999px; background: rgba(255, 92, 77, 0.18); border: 1px solid rgba(255, 92, 77, 0.5);
+  color: #ffd9d5; font-size: 13px; z-index: 6; pointer-events: none; max-width: 92vw; text-align: center;
+}
+.ar-strip {
+  position: absolute; left: 10px; right: 10px; bottom: 10px; width: auto; padding: 8px 12px;
+  background: rgba(12, 24, 34, 0.88); border: 1px solid rgba(232, 237, 242, 0.1); border-radius: 14px;
+  backdrop-filter: blur(14px); z-index: 5; pointer-events: auto;
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+}
+.ar-strip .hud-mode { display: none; }
+.ar-strip .hud-title { font-size: 13px; margin: 0; }
+.ar-strip .hud-msg { display: none; }
+.ar-strip .checklist { display: none; }
+.ar-strip .challenge-box { display: none; }
+.ar-strip-steps { display: flex; gap: 6px; align-items: center; }
+.ar-strip-step { width: 22px; height: 22px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.22); display: grid; place-items: center; font-family: var(--mono); font-size: 11px; color: #b7b4ac; }
+.ar-strip-step.is-done { background: var(--amber); border-color: var(--amber); color: #0e1a24; }
+.ar-strip-step.is-next { border-color: var(--amber); color: var(--amber); }
+.ar-strip-current { flex: 1; font-size: 13px; color: var(--ink); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ar-strip .dock-timer { font-size: 12px; padding: 0 8px; }
+
 .hud-panel {
   position: absolute; top: 18px; left: 18px; width: 292px; padding: 20px 20px 16px;
   background: rgba(12, 24, 34, 0.88); border: 1px solid rgba(232, 237, 242, 0.1); border-radius: 20px;

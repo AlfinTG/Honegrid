@@ -194,6 +194,8 @@ export default function Landing({ navigate }) {
                 <li>Finished competency report, shareable link and printable view</li>
                 <li>Cloud database of trainees, rounds and reports, with an instructor overview</li>
                 <li>WebXR entry button for headset browsers</li>
+                <li>Phone camera AR: the machine stands in the worker's real room, placed with one tap</li>
+                <li>Real hand tracking from the phone camera drives the lever, guard, gloves and start button</li>
                 <li>
                   Optional AI coaching note: one Gemini call that writes 3 specific actions for the next shift from the
                   report data. It is labelled as AI, never changes a score, and falls back to rule-based text when off.{' '}
@@ -212,6 +214,8 @@ export default function Landing({ navigate }) {
               <ul>
                 <li>No AI decides a grade, a readiness level or the next round. Scoring and adaptation are a deterministic rule engine, so every grade can be explained.</li>
                 <li>Headset controller input is coded but not yet tested on physical Quest hardware.</li>
+                <li>Phone camera AR runs in the browser; it is not a headset and not glasses.</li>
+                <li>Meta Ray-Ban glasses cannot show this yet. Quest 3 passthrough is the headset path.</li>
                 <li>One task so far: power press pre-start check. More machines are the next step.</li>
                 <li>No measured training-time savings with real workers yet. Results in the evidence section are from external studies.</li>
               </ul>

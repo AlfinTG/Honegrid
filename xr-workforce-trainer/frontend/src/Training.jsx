@@ -9,6 +9,12 @@ const STORAGE_KEY = 'xwt-session-v1';
 
 export default function Training({ navigate }) {
   const [phase, setPhase] = useState('loading'); // loading | form | run | result
+  const [drillMode, setDrillMode] = useState('ar'); // ar | firstperson
+  const [arMode, setArMode] = useState(false);
+  const [arFallbackNote, setArFallbackNote] = useState('');
+  const [arPlaced, setArPlaced] = useState(false);
+  const [handStatus, setHandStatus] = useState('');
+  const [arExpanded, setArExpanded] = useState(false);
   const [error, setError] = useState('');
   const [form, setForm] = useState({ name: '', employeeId: '', plant: 'Press Shop 2 · Indore' });
   const [formBusy, setFormBusy] = useState(false);
@@ -105,10 +111,16 @@ export default function Training({ navigate }) {
     if (phase !== 'run' || !canvasRef.current) return undefined;
     let ctrl = null;
     try {
+      const isAr = drillMode === 'ar';
+      setArMode(isAr);
       ctrl = createPressScene(canvasRef.current, {
         mode: 'train',
+        ar: isAr,
         onAction: (id) => actionRef.current && actionRef.current(id),
         vrContainer: vrRef.current,
+        onArFallback: (note) => { setArFallbackNote(note); setDrillMode('firstperson'); setArMode(false); },
+        onHandStatus: (s) => { setHandStatus(s === 'slow' ? 'Hand tracking was slow, switched to tap.' : ''); },
+        onPlaced: () => setArPlaced(true),
       });
       sceneRef.current = ctrl;
       window.__xwtScene = ctrl;
@@ -138,8 +150,24 @@ export default function Training({ navigate }) {
     toastTimer.current = setTimeout(() => setToast(null), 2600);
   }
 
+  function playClick() {
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      const ctx = new Ctx();
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = 'square'; o.frequency.value = 660;
+      g.gain.value = 0.05;
+      o.connect(g); g.connect(ctx.destination);
+      o.start(); o.stop(ctx.currentTime + 0.06);
+      setTimeout(() => ctx.close(), 120);
+    } catch (e) {}
+  }
+
   function handleAction(id) {
     if (submittingRef.current || criticalAlert) return;
+    playClick();
     const current = planRef.current;
     if (!current) return;
     const prev = actionsRef.current;
@@ -304,6 +332,20 @@ export default function Training({ navigate }) {
               {TASK.title}. The worker performs 5 steps in 3D. The system grades the run, adapts the next round and
               produces the competency report.
             </p>
+            <div className="field">
+              <label>Drill mode</label>
+              <div className="mode-picker">
+                <button type="button" className={`mode-opt ${drillMode === 'ar' ? 'is-active' : ''}`} onClick={() => setDrillMode('ar')}>
+                  <strong>AR: machine in your room</strong>
+                  <span>Phone rear camera, place the press on your floor with one tap.</span>
+                </button>
+                <button type="button" className={`mode-opt ${drillMode === 'firstperson' ? 'is-active' : ''}`} onClick={() => setDrillMode('firstperson')}>
+                  <strong>Headset / laptop: first person</strong>
+                  <span>3D scene in the browser, mouse, touch or Quest controller.</span>
+                </button>
+              </div>
+              <p className="form-note">Phone camera AR uses your real room. Meta Ray-Ban glasses cannot show this yet; Quest 3 passthrough is the headset path.</p>
+            </div>
             <form onSubmit={onFormSubmit} className="form">
               <div className="field">
                 <label htmlFor="name">Trainee name</label>
@@ -361,11 +403,27 @@ export default function Training({ navigate }) {
         <button className="btn line small" onClick={exit}>Exit</button>
       </header>
 
-      <div className="train-stage">
+      <div className={`train-stage ${arMode ? 'ar-stage' : ''}`}>
         <canvas ref={canvasRef} className="scene-canvas" aria-label="Interactive 3D power press" />
+        {arMode && !arPlaced && (
+          <div className="ar-place-hint">Point the phone at the floor, then tap once to place the machine.</div>
+        )}
+        {arFallbackNote && <div className="ar-fallback-note">{arFallbackNote}</div>}
+        {handStatus && <div className="ar-fallback-note">{handStatus}</div>}
 
         {phase === 'run' && (
           <>
+            {arMode ? (
+              <aside className="ar-strip" onClick={() => setArExpanded((v) => !v)}>
+                <span className="ar-strip-current">{expected ? STEP_MAP[expected].short : 'Done'}{hintText ? ` — ${hintText}` : ''}</span>
+                <span className="ar-strip-steps">
+                  {TASK.steps.map((s, i) => (
+                    <span key={s.id} className={`ar-strip-step ${done.includes(s.id) ? 'is-done' : s.id === expected ? 'is-next' : ''}`}>{done.includes(s.id) ? '✓' : i + 1}</span>
+                  ))}
+                </span>
+                <span className="mono" style={{ fontSize: 11, color: 'var(--mute)' }}>tap to expand</span>
+              </aside>
+            ) : (
             <aside className="hud-panel">
               <div className="hud-mode mono">Round {roundNo} · {modeInfo.label}</div>
               <h2 className="hud-title">{TASK.title}</h2>
@@ -392,6 +450,7 @@ export default function Training({ navigate }) {
                 </div>
               )}
             </aside>
+            )}
 
             {toast && <div className={`toast toast-${toast.kind}`} role="status">{toast.text}</div>}
 
