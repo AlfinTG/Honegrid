@@ -203,7 +203,7 @@ export function createPressScene(canvas, opts = {}) {
     const vfov = (70 * Math.PI) / 180;
     const hfov = 2 * Math.atan(Math.tan(vfov / 2) * Math.max(0.1, aspect));
     // reserve extra vertical space for the step dock at the bottom of the canvas
-    const effH = PRESS_SPAN_H * 1.32;
+    const effH = PRESS_SPAN_H * 1.35;
     const effW = PRESS_SPAN_W * 1.15;
     const dv = (effH / 2) / Math.tan(vfov / 2);
     const dh = (effW / 2) / Math.tan(hfov / 2);
@@ -701,7 +701,7 @@ export function createPressScene(canvas, opts = {}) {
     STEP_IDS.forEach((id) => {
       const g = new THREE.Group();
       if (anchors[id]) g.position.copy(anchors[id]);
-      const hit = new THREE.Mesh(new THREE.SphereGeometry(0.20, 12, 12), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
+      const hit = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 16), new THREE.MeshBasicMaterial({ color: 0xf2a03d, transparent: true, opacity: 0.3, depthWrite: false }));
       hit.userData.stepId = id;
       targets.push(hit);
       g.add(hit);
@@ -713,7 +713,7 @@ export function createPressScene(canvas, opts = {}) {
 
   // ---- controls ----
   const controls = new OrbitControls(camera, canvas);
-  controls.target.set(0, 1.525, ar ? -2.0 : 0);
+  controls.target.set(0, 1.825, ar ? -2.0 : 0);
   controls.enableDamping = true;
   controls.dampingFactor = 0.07;
   controls.enablePan = false;
@@ -725,7 +725,7 @@ export function createPressScene(canvas, opts = {}) {
     controls.minAzimuthAngle = -1.2; controls.maxAzimuthAngle = 1.2;
     controls.update();
   }
-  const FRAME_TARGET = new THREE.Vector3(0, 1.525, 0);
+  const FRAME_TARGET = new THREE.Vector3(0, 1.825, 0);
   const FRAME_DIR = new THREE.Vector3(1.6, -0.025, 2.0).normalize();
   // AR distance: fit the whole press span (3.1 m wide x 3.05 m tall) with 10% margin
   function arStandDist() {
@@ -746,8 +746,8 @@ export function createPressScene(canvas, opts = {}) {
     controls.maxDistance = narrow ? 20 : 12;
     if (!userMoved) {
       const d = framingDist(aspect);
-      camera.position.set(0, 1.55, d);
-      controls.target.set(0, 1.525, 0);
+      camera.position.set(0, 2.425, d);
+      controls.target.set(0, 1.825, 0);
     }
     camera.updateProjectionMatrix();
     controls.update();

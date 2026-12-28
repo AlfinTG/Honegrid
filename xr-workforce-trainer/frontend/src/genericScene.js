@@ -69,10 +69,12 @@ export function createGenericScene(canvas, opts = {}) {
   machineGroup.updateWorldMatrix(true, true);
   const _box = new THREE.Box3().setFromObject(machineGroup);
   const _center = _box.getCenter(new THREE.Vector3());
+  const _size = _box.getSize(new THREE.Vector3());
   const _corners = [];
   for (const x of [_box.min.x, _box.max.x]) for (const y of [_box.min.y, _box.max.y]) for (const z of [_box.min.z, _box.max.z]) _corners.push(new THREE.Vector3(x, y, z));
-  const EYE_Y = 1.5;
   const _target = _center.clone();
+  _target.y = _center.y + Math.min(0.45, _size.y * 0.18);
+  const EYE_Y = _target.y + Math.max(0.9, _size.y * 0.38);
   let _userMoved = false;
   function _fitDistance(aspect) {
     const tmpCam = new THREE.PerspectiveCamera(70, aspect, 0.1, 80);
@@ -86,8 +88,8 @@ export function createGenericScene(canvas, opts = {}) {
       for (const c of _corners) {
         const v = c.clone().applyMatrix4(proj);
         const nx = v.x, ny = v.y;
-        if (nx < -0.9 || nx > 0.9) return false;
-        if (ny < -0.85 || ny > 0.92) return false;
+        if (nx < -0.88 || nx > 0.88) return false;
+        if (ny < -0.55 || ny > 0.85) return false;
       }
       return true;
     }
@@ -133,11 +135,21 @@ export function createGenericScene(canvas, opts = {}) {
   const hotspots = {};
   const targets = [];
   const STEP_IDS = (opts.stepIds || []);
+  const GENERIC_ANCHORS = {
+    lathe: { isolate: [-0.72, 1.3, 0.28], chuckkey: [-0.5, 1.2, 0.14], guard: [-0.5, 1.35, 0.28], visual: [0, 1.0, 0.2], oil: [0.12, 1.0, 0.24], estop: [-0.72, 1.2, 0.28] },
+    drill: { isolate: [0.34, 1.8, 0.18], chuckkey: [0.18, 1.46, 0.12], guard: [-0.02, 2.2, 0.16], visual: [0.1, 1.0, 0.12], oil: [0, 0.5, 0.1], estop: [0.34, 1.7, 0.18] },
+    grinder: { isolate: [0.2, 1.0, 0.22], toolrest: [0.34, 1.04, 0.26], eyeshield: [-0.34, 1.5, 0.22], guard: [-0.34, 1.28, 0.2], visual: [0, 1.22, 0.18], estop: [0.2, 0.9, 0.22] },
+    moulder: { isolate: [1.35, 1.05, 0.49], gate: [-0.15, 0.92, 0.52], heater: [0.6, 0.9, 0.12], visual: [-0.22, 0.95, 0.15], oil: [0.6, 0.75, -0.55], estop: [1.35, 0.92, 0.49] },
+    brake: { isolate: [1.38, 1.0, 0.58], lightcurtain: [0, 0.68, 0.42], twohand: [0, 1.22, 0.1], visual: [0, 0.57, 0.1], oil: [0, 0.4, 0.0], estop: [1.38, 0.95, 0.58] },
+  };
   if (isTrain) {
     STEP_IDS.forEach((id, i) => {
       const g = new THREE.Group();
-      g.position.set((i - STEP_IDS.length / 2) * 0.3, 1.0, 0.5);
-      const hit = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 12), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
+      const a = GENERIC_ANCHORS[machineId] && GENERIC_ANCHORS[machineId][id];
+      if (a) g.position.set(a[0], a[1], a[2]);
+      else g.position.set((i - STEP_IDS.length / 2) * 0.3, 1.0, 0.5);
+      const hitMat = new THREE.MeshBasicMaterial({ color: 0xf2a03d, transparent: true, opacity: 0.3, depthWrite: false });
+      const hit = new THREE.Mesh(new THREE.SphereGeometry(0.16, 16, 16), hitMat);
       hit.userData.stepId = id;
       targets.push(hit);
       g.add(hit);

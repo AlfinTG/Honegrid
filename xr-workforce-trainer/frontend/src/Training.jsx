@@ -478,7 +478,7 @@ export default function Training({ navigate }) {
               <span className="ar-strip-current">{expected ? STEP_MAP[expected].short : 'Done'}{hintText ? ` — ${hintText}` : ''}</span>
               <span className="ar-strip-steps">
                 {machine.steps.map((s, i) => (
-                  <span key={s.id} className={`ar-strip-step ${done.includes(s.id) ? 'is-done' : s.id === expected ? 'is-next' : ''}`}>{done.includes(s.id) ? '✓' : i + 1}</span>
+                  <button key={s.id} type="button" className={`ar-strip-step ${done.includes(s.id) ? 'is-done' : s.id === expected ? 'is-next' : ''}`} onClick={(e) => { e.stopPropagation(); if (!done.includes(s.id)) handleAction(s.id); }} disabled={done.includes(s.id)} aria-label={`Step ${i + 1}: ${s.short}`}>{done.includes(s.id) ? '✓' : i + 1}</button>
                 ))}
               </span>
             </aside>
