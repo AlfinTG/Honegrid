@@ -65,6 +65,7 @@ export function createGenericScene(canvas, opts = {}) {
   scene.add(machineGroup);
 
   // frame camera to the machine's bounding box, fitting width AND height for any aspect ratio
+  machineGroup.updateWorldMatrix(true, true);
   const _box = new THREE.Box3().setFromObject(machineGroup);
   const _center = _box.getCenter(new THREE.Vector3());
   const _corners = [];
@@ -74,16 +75,18 @@ export function createGenericScene(canvas, opts = {}) {
   let _userMoved = false;
   function _fitDistance(aspect) {
     const tmpCam = new THREE.PerspectiveCamera(70, aspect, 0.1, 80);
+    tmpCam.updateProjectionMatrix();
     function ok(d) {
       tmpCam.position.set(_center.x, EYE_Y, _center.z + d);
       tmpCam.lookAt(_target);
       tmpCam.updateMatrixWorld();
+      tmpCam.updateProjectionMatrix();
       const proj = new THREE.Matrix4().multiplyMatrices(tmpCam.projectionMatrix, tmpCam.matrixWorldInverse);
       for (const c of _corners) {
         const v = c.clone().applyMatrix4(proj);
-        const nx = v.x / v.w, ny = v.y / v.w;
-        if (nx < -0.86 || nx > 0.86) return false;
-        if (ny < -0.78 || ny > 0.86) return false;
+        const nx = v.x, ny = v.y;
+        if (nx < -0.9 || nx > 0.9) return false;
+        if (ny < -0.85 || ny > 0.92) return false;
       }
       return true;
     }
