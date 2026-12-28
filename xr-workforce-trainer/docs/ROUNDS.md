@@ -80,3 +80,13 @@ One entry per loop turn. Score is a strict hackathon judge score out of 10.
 - **Commit:** 8da862a
 - **Bundle:** `index-CERWTvDo.js`
 - **Unproven:** True 390 px captures and real-phone AR placement, hit-test and anchors.
+
+## Round 9 — 29 Dec 2026
+
+- **Score:** 6/10
+- **Biggest gap against IND-03:** Generic framing did not fill width at 390; moulder read as a cage on a slab.
+- **Change:** Set width fill to 92-96% with base just above the dock for all generic machines; pulled press back so flywheel clears the right edge; added mass to moulder (taller clamp, tinted guard, barrel/heater bands, hopper, control panel).
+- **Verified:** Build passes; bundle `index-C70kWGT7.js`; commit 48f226a. Deploy blocked by site change limit (100/24h); next change frees in ~11h45m.
+- **Commit:** 48f226a
+- **Bundle:** `index-C70kWGT7.js`
+- **Unproven:** True 390 px captures and measured width fill for each machine; real-phone AR.
