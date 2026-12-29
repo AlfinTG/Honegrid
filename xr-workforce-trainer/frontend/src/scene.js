@@ -210,7 +210,7 @@ export function createPressScene(canvas, opts = {}) {
     return Math.max(dv, dh);
   }
   const standDist = framingDist(1);
-  window.__honegridStandDist = standDist;
+
   if (ar) camera.position.set(0, 1.5, 0);
   else { camera.position.set(0, 1.6, 2.8); camera.lookAt(0, 1.8, 0); }
 
@@ -704,11 +704,13 @@ export function createPressScene(canvas, opts = {}) {
       if (anchors[id]) g.position.copy(anchors[id]);
       // move proxy slightly forward so nothing occludes it
       g.position.z += 0.12;
-      const hit = new THREE.Mesh(new THREE.SphereGeometry(0.35, 16, 16), new THREE.MeshBasicMaterial({ color: 0xf2a03d, transparent: true, opacity: 0.0, depthWrite: false }));
+      const hit = new THREE.Mesh(new THREE.SphereGeometry(0.35, 16, 16), new THREE.MeshBasicMaterial({ color: 0xf2a03d, transparent: true, opacity: 0.0, depthWrite: false, colorWrite: false }));
       hit.userData.stepId = id;
       targets.push(hit);
       g.add(hit);
-      g.userData = { id, hit, focus: false };
+      const marker = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 12), new THREE.MeshBasicMaterial({ color: 0xffc94a, transparent: true, opacity: 0, depthWrite: false }));
+      g.add(marker);
+      g.userData = { id, hit, marker, focus: false };
       press.add(g);
       hotspots[id] = g;
     });
@@ -797,7 +799,7 @@ export function createPressScene(canvas, opts = {}) {
       const d = pressFrameDistance(aspect);
       camera.position.set(pressFrameCenterX, pressFrameEyeY, pressFrameCenterZ + d);
       controls.target.copy(pressFrameTarget);
-      console.log('[pressScene] aspect=' + aspect.toFixed(3) + ' distance=' + d.toFixed(3));
+  
     }
     // measure
     try {
@@ -811,10 +813,8 @@ export function createPressScene(canvas, opts = {}) {
       }
       const w = canvas.clientWidth || 800, h = canvas.clientHeight || 600;
       const meas = { machine:'press', distance: camera.position.z - pressFrameCenterZ, aspect: w/h, widthFill:(maxX-minX)/2, heightFill:(maxY-minY)/2, topPx:(1-maxY)*h/2, bottomPx:(1+minY)*h/2, w, h };
-      console.log('[frame] press distance=' + meas.distance.toFixed(3) + ' widthFill=' + meas.widthFill.toFixed(3) + ' heightFill=' + meas.heightFill.toFixed(3) + ' topPx=' + meas.topPx.toFixed(1) + ' bottomPx=' + meas.bottomPx.toFixed(1));
-      window.__frameMeasure = meas;
-      window.__frameMeasureAll = window.__frameMeasureAll || {};
-      window.__frameMeasureAll.press = meas;
+  
+
     } catch(e){ console.warn('measure failed', e); }
     camera.updateProjectionMatrix();
     controls.update();
@@ -930,10 +930,12 @@ export function createPressScene(canvas, opts = {}) {
     currentStepId = id;
     STEP_IDS.forEach((sid) => {
       const h = hotspots[sid]; if (!h) return;
-      const hit = h.children && h.children[0];
+      const hit = h.userData && h.userData.hit;
+      const marker = h.userData && h.userData.marker;
       const focused = sid === id;
       if (h.userData) h.userData.focus = focused;
-      if (hit && hit.material) hit.material.opacity = focused ? 0.45 : 0.12;
+      if (hit && hit.material) hit.material.opacity = 0;
+      if (marker && marker.material) marker.material.opacity = focused ? 0.45 : 0;
       h.scale.setScalar(focused ? 1.15 : 0.9);
     });
   }
@@ -984,7 +986,7 @@ export function createPressScene(canvas, opts = {}) {
     if (!isTrain || state.locked || e.pointerId !== downId) return;
     if (Math.hypot(e.clientX - downX, e.clientY - downY) > 8) return;
     const id = pickClient(e.clientX, e.clientY);
-    if (id) onAction(id);
+    if (id && id === currentStepId) onAction(id);
   }
   if (isTrain) { canvas.addEventListener('pointerdown', onPointerDown); canvas.addEventListener('pointerup', onPointerUp); }
 
@@ -1000,7 +1002,7 @@ export function createPressScene(canvas, opts = {}) {
         r.ray.origin.setFromMatrixPosition(c.matrixWorld);
         r.ray.direction.set(0, 0, -1).transformDirection(c.matrixWorld);
         const id = pickFromRay(r.ray);
-        if (id) onAction(id);
+        if (id && id === currentStepId) onAction(id);
       });
       rig.add(c); xrControllers.push(c);
     }
@@ -1269,7 +1271,7 @@ export function createPressScene(canvas, opts = {}) {
             }
             // dwell trigger
             const id = pickClient(sx + rect.left, sy + rect.top);
-            if (id && hotspots[id] && hotspots[id].visible && !state.locked) {
+            if (id && id === currentStepId && hotspots[id] && hotspots[id].visible && !state.locked) {
               dwell[id] = (dwell[id] || 0) + dt * 1000;
               if (dwell[id] > 600) {
                 dwell[id] = 0;

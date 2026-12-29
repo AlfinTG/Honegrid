@@ -143,7 +143,7 @@ export function createGenericScene(canvas, opts = {}) {
       _lastDistance = d;
       camera.position.set(_center.x, EYE_Y, _center.z + d);
       controls.target.copy(_target);
-      console.log('[genericScene] machine=' + machineId + ' aspect=' + aspect.toFixed(3) + ' distance=' + d.toFixed(3) + ' size=' + _size.x.toFixed(2) + 'x' + _size.y.toFixed(2) + 'x' + _size.z.toFixed(2));
+  
     }
     camera.updateProjectionMatrix();
     controls.update();
@@ -166,10 +166,8 @@ export function createGenericScene(canvas, opts = {}) {
       if (!_measuredOnce) {
         _measuredOnce = true;
         const meas = { machine: machineId, distance: _lastDistance, aspect: w / h, widthFill, heightFill, topPx, bottomPx, w, h };
-        console.log('[frame] ' + machineId + ' distance=' + _lastDistance.toFixed(3) + ' widthFill=' + widthFill.toFixed(3) + ' heightFill=' + heightFill.toFixed(3) + ' topPx=' + topPx.toFixed(1) + ' bottomPx=' + bottomPx.toFixed(1));
-        window.__frameMeasure = meas;
-        window.__frameMeasureAll = window.__frameMeasureAll || {};
-        window.__frameMeasureAll[machineId] = meas;
+    
+
       }
     } catch (e) { console.warn('measure failed', e); }
   }
@@ -209,12 +207,14 @@ export function createGenericScene(canvas, opts = {}) {
       const a = GENERIC_ANCHORS[machineId] && GENERIC_ANCHORS[machineId][id];
       if (a) g.position.set(a[0], a[1], a[2] + 0.12);
       else g.position.set((i - STEP_IDS.length / 2) * 0.3, 1.0, 0.62);
-      const hitMat = new THREE.MeshBasicMaterial({ color: 0xf2a03d, transparent: true, opacity: 0.0, depthWrite: false });
+      const hitMat = new THREE.MeshBasicMaterial({ color: 0xf2a03d, transparent: true, opacity: 0.0, depthWrite: false, colorWrite: false });
       const hit = new THREE.Mesh(new THREE.SphereGeometry(0.3, 16, 16), hitMat);
       hit.userData.stepId = id;
       targets.push(hit);
       g.add(hit);
-      g.userData = { id, hit, focus: false };
+      const marker = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 12), new THREE.MeshBasicMaterial({ color: 0xffc94a, transparent: true, opacity: 0, depthWrite: false }));
+      g.add(marker);
+      g.userData = { id, hit, marker, focus: false };
       machineGroup.add(g);
       hotspots[id] = g;
     });
@@ -256,12 +256,12 @@ export function createGenericScene(canvas, opts = {}) {
     STEP_IDS.forEach((sid) => {
       const h = hotspots[sid];
       if (!h) return;
-      const hit = h.children && h.children[0];
+      const hit = h.userData && h.userData.hit;
+      const marker = h.userData && h.userData.marker;
       const focused = sid === id;
       h.userData.focus = focused;
-      if (hit && hit.material) {
-        hit.material.opacity = focused ? 0.45 : 0.12;
-      }
+      if (hit && hit.material) hit.material.opacity = 0;
+      if (marker && marker.material) marker.material.opacity = focused ? 0.45 : 0;
       h.scale.setScalar(focused ? 1.15 : 0.9);
     });
   }
@@ -305,12 +305,8 @@ export function createGenericScene(canvas, opts = {}) {
   }
   function onClick(e) {
     if (state.locked) return;
-    const rect = canvas.getBoundingClientRect();
-    mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-    mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-    raycaster.setFromCamera(mouse, camera);
     const id = pickClient(e.clientX, e.clientY);
-    if (id) onAction(id);
+    if (id && id === currentStepId) onAction(id);
   }
   canvas.addEventListener('click', onClick);
 
@@ -318,15 +314,8 @@ export function createGenericScene(canvas, opts = {}) {
   function onTouch(e) {
     if (e.touches.length !== 1) return;
     const t = e.touches[0];
-    const rect = canvas.getBoundingClientRect();
-    mouse.x = ((t.clientX - rect.left) / rect.width) * 2 - 1;
-    mouse.y = -((t.clientY - rect.top) / rect.height) * 2 + 1;
-    raycaster.setFromCamera(mouse, camera);
-    const hits = raycaster.intersectObjects(targets, false);
-    if (hits.length > 0) {
-      const id = hits[0].object.userData.stepId;
-      if (id) onAction(id);
-    }
+    const id = pickClient(t.clientX, t.clientY);
+    if (id && id === currentStepId) onAction(id);
   }
   canvas.addEventListener('touchstart', onTouch, { passive: true });
 
