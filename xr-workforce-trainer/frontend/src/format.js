@@ -9,7 +9,7 @@ export const READINESS = {
     label: 'Supervised practice',
     short: 'SUPERVISED',
     color: 'var(--supervised)',
-    line: 'Cleared only with a supervisor watching. Repeat the adapted drill before solo work.',
+    line: (machine = 'machine') => 'Cleared only with a supervisor watching. Repeat the adapted drill before solo work.',
   },
   NOT_READY: {
     label: 'Not ready',
