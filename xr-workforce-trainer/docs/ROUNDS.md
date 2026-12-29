@@ -120,3 +120,13 @@ One entry per loop turn. Score is a strict hackathon judge score out of 10.
 - **Commit:** 335323d
 - **Bundle:** `index-9aRpw-Hg.js`
 - **Unproven:** True 390 px screenshots on a real device; whether the added detail reads well visually; real-phone AR.
+
+## Round 13 — 29 Dec 2026
+
+- **Score:** 8/10
+- **Biggest gap against IND-03:** I could not capture real 390 screenshots in this environment (headless Chromium lacks libglib-2.0; cloud preview proxy serves stale files), so the curved-hose, label-placement, floor-fade and gate-handle fixes are unverified by eye. Framing re-checked by recomputing the corner projection.
+- **Change:** Replaced every straight cable with a curved hose (CatmullRom curve, 6-10 segments) that hangs down the side faces and does not cross the front opening. Moved all warning labels onto real surfaces (guard faces, column faces, base, gate plane) with all four corners touching. Fixed the floor texture repeat to ~13 (about every 1.2 m) and tightened the fog (10 to 24) to hide horizon stripes. Straightened the moulder gate handle and hazard tape onto the gate plane. Did not touch the press.
+- **Verified (390x844 corner projection):** brake widthFill 0.94 heightFill 0.378 topPx 286.2 bottomPx 239.2; drill widthFill 0.819 heightFill 0.825 topPx 84.7 bottomPx 63.3; grinder widthFill 0.90 heightFill 0.594 topPx 208.5 bottomPx 134.4; lathe widthFill 0.94 heightFill 0.438 topPx 263.3 bottomPx 211.1; moulder widthFill 0.94 heightFill 0.42 topPx 267.9 bottomPx 221.8. Build passes.
+- **Commit:** aa0a0be
+- **Bundle:** `index-FUrgKwyu.js`
+- **Unproven:** True 390 px screenshots on a real device; whether curved hoses, label placement, floor fade and gate handle read correctly; real-phone AR.

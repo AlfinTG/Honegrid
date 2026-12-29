@@ -21,7 +21,7 @@ export function createGenericScene(canvas, opts = {}) {
 
   const scene = new THREE.Scene();
   if (ar) { scene.background = null; }
-  else { scene.background = new THREE.Color(0x8a9098); scene.fog = new THREE.Fog(0x8a9098, 12, 30); }
+  else { scene.background = new THREE.Color(0x8a9098); scene.fog = new THREE.Fog(0x8a9098, 10, 24); }
 
   const camera = new THREE.PerspectiveCamera(70, 1, 0.1, 80);
 
@@ -65,7 +65,7 @@ export function createGenericScene(canvas, opts = {}) {
     };
     img.src = path; return tex;
   }
-  const floorDiff = loadTintedTex('/textures/metal_plate_diff.jpg', 0x888888, 4, 4);
+  const floorDiff = loadTintedTex('/textures/metal_plate_diff.jpg', 0x888888, 13, 13);
   const floor = new THREE.Mesh(new THREE.CircleGeometry(8, 64), new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.1, roughness: 0.9, map: floorDiff }));
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;

@@ -86,16 +86,13 @@ function hazardTape(g, mats, x, y, z, w, h, rotY) {
   if (rotY) tape.rotation.y = rotY;
   g.add(tape);
 }
-function cable(g, mats, from, to) {
-  const cableMat = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, metalness: 0.1, roughness: 0.9 });
-  const v1 = new THREE.Vector3(...from), v2 = new THREE.Vector3(...to);
-  const len = v1.distanceTo(v2);
-  const mid = v1.clone().add(v2).multiplyScalar(0.5);
-  const dir = v2.clone().sub(v1).normalize();
-  const m = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, len, 8), cableMat);
-  m.position.copy(mid);
-  const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
-  m.quaternion.copy(q);
+function hose(g, mats, points) {
+  const hoseMat = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, metalness: 0.1, roughness: 0.9 });
+  const pts = points.map((p) => new THREE.Vector3(...p));
+  const curve = new THREE.CatmullRomCurve3(pts);
+  const tube = new THREE.TubeGeometry(curve, Math.max(6, points.length * 2), 0.022, 8, false);
+  const m = new THREE.Mesh(tube, hoseMat);
+  m.castShadow = true;
   g.add(m);
 }
 
@@ -155,10 +152,10 @@ export function buildLatheModel(mats) {
   }
   // detail
   nameplate(g, mats, 'HMT-NH26', -0.72, 1.75, 0.24, 0);
-  warningLabel(g, mats, 'DANGER', 0.1, 0.95, 0.18, 0);
-  warningLabel(g, mats, 'CAUTION', -0.5, 0.95, 0.18, 0);
+  warningLabel(g, mats, 'DANGER', -0.72, 1.2, 0.22, 0);
+  warningLabel(g, mats, 'CAUTION', -0.72, 0.9, 0.22, 0);
   bolts(g, mats, [[-0.6,0.38,0.18],[0.6,0.38,0.18],[0,0.38,-0.18],[-0.3,0.55,0.18],[0.3,0.55,0.18]]);
-  cable(g, mats, [-0.72,0.5,0.24], [0.4,0.4,0.18]);
+  hose(g, mats, [[-0.72,0.5,0.24],[-0.72,0.35,0.22],[-0.4,0.3,0.2],[0.0,0.32,0.18],[0.4,0.35,0.18]]);
   return g;
 }
 // ---- DRILL: base, column, table, spindle head, belt guard, chuck key ----
@@ -194,10 +191,10 @@ export function buildDrillModel(mats) {
   g.add(box(0.14, 0.18, 0.1, rubber, 0.34, 1.8, 0.12));
   // detail
   nameplate(g, mats, 'BFW-40', -0.1, 0.85, 0.24, 0);
-  warningLabel(g, mats, 'DANGER', 0.34, 1.95, 0.18, 0);
-  warningLabel(g, mats, 'CAUTION', 0.06, 1.0, 0.22, 0);
+  warningLabel(g, mats, 'DANGER', 0.34, 1.95, 0.17, 0);
+  warningLabel(g, mats, 'CAUTION', -0.1, 1.5, 0.04, 0);
   bolts(g, mats, [[-0.1,0.88,-0.02],[0.1,0.88,-0.02],[0.34,1.7,0.12]]);
-  cable(g, mats, [-0.02,2.02,-0.34], [0.34,1.8,0.12]);
+  hose(g, mats, [[-0.02,2.02,-0.34],[0.1,1.6,-0.25],[0.2,1.2,-0.18],[0.3,0.95,-0.1],[0.34,0.9,0.05]]);
   return g;
 }
 
@@ -232,10 +229,10 @@ export function buildGrinderModel(mats) {
   g.add(box(0.66, 0.06, 0.3, painted, 0, 1.32, 0));
   // detail
   nameplate(g, mats, 'BFW-40G', 0, 1.05, 0.18, 0);
-  warningLabel(g, mats, 'DANGER', -0.34, 1.18, 0.26, 0);
-  warningLabel(g, mats, 'EYE', 0.34, 1.18, 0.26, 0);
+  warningLabel(g, mats, 'DANGER', -0.34, 1.18, 0.24, 0);
+  warningLabel(g, mats, 'EYE', 0.34, 1.18, 0.24, 0);
   bolts(g, mats, [[-0.34,1.0,0.18],[0.34,1.0,0.18],[0,1.0,0.14]]);
-  cable(g, mats, [-0.2,1.2,0.2], [0.22,1.0,0.16]);
+  hose(g, mats, [[-0.2,1.2,0.2],[-0.1,1.0,0.2],[0.05,0.95,0.19],[0.15,0.98,0.18],[0.22,1.0,0.16]]);
   return g;
 }
 export function buildMoulderModel(mats) {
@@ -320,12 +317,12 @@ export function buildMoulderModel(mats) {
   g.add(box(0.55, 0.14, 0.03, steelLight, -0.65, 0.48, 0.5));
   // detail
   nameplate(g, mats, 'HMT-MP80', 1.4, 1.6, 0.56, 0);
-  warningLabel(g, mats, 'DANGER', -0.15, 0.6, 0.56, 0);
-  warningLabel(g, mats, 'CAUTION', -0.15, 1.9, 0.56, 0);
+  warningLabel(g, mats, 'DANGER', -0.15, 0.6, 0.5, 0);
+  warningLabel(g, mats, 'CAUTION', -0.15, 1.9, 0.5, 0);
   bolts(g, mats, [[-0.65,0.32,0.5],[0.3,0.32,0.5],[1.4,0.8,0.56]]);
-  cable(g, mats, [0.3,1.8,0.14], [1.4,1.2,0.45]);
-  hazardTape(g, mats, -0.15, 0.5, 0.56, 1.0, 0.08, 0);
-  hazardTape(g, mats, -0.15, 1.95, 0.56, 1.0, 0.08, 0);
+  hose(g, mats, [[0.3,1.8,0.14],[0.5,1.6,0.2],[0.9,1.4,0.3],[1.2,1.2,0.4],[1.4,1.0,0.45]]);
+  hazardTape(g, mats, -0.15, 0.5, 0.5, 1.0, 0.08, 0);
+  hazardTape(g, mats, -0.15, 1.95, 0.5, 1.0, 0.08, 0);
   g.scale.y = 1.1;
   g.updateMatrixWorld(true, true);
   return g;
@@ -404,10 +401,10 @@ export function buildBrakeModel(mats) {
   g.add(cyl(0.045, 0.06, new THREE.MeshStandardMaterial({ color: 0xc0392b, metalness: 0.2, roughness: 0.5 }), 1.38, 0.95, 0.58));
   // detail
   nameplate(g, mats, 'HMT-PB60', 1.38, 1.3, 0.58, 0);
-  warningLabel(g, mats, 'DANGER', 0, 0.9, 0.18, 0);
-  warningLabel(g, mats, 'CAUTION', -0.9, 0.9, 0.46, 0);
+  warningLabel(g, mats, 'DANGER', 0, 0.9, 0.31, 0);
+  warningLabel(g, mats, 'CAUTION', -0.9, 0.9, 0.49, 0);
   bolts(g, mats, [[-1.0,0.68,0.42],[1.0,0.68,0.42],[-0.9,0.62,-0.22],[0.9,0.62,-0.22],[1.18,0.48,0.0]]);
-  cable(g, mats, [1.38,1.12,0.5], [0,0.4,0.72]);
+  hose(g, mats, [[1.38,1.12,0.5],[1.3,0.8,0.5],[0.9,0.6,0.55],[0.4,0.5,0.6],[0,0.4,0.72]]);
   hazardTape(g, mats, -1.0, 0.68, 0.46, 0.14, 1.05, 0);
   hazardTape(g, mats, 1.0, 0.68, 0.46, 0.14, 1.05, 0);
   return g;
