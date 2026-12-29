@@ -95,38 +95,47 @@ export function createGenericScene(canvas, opts = {}) {
   const _box = new THREE.Box3();
   machineGroup.traverse((o) => { if (o.isMesh && !(o.userData && o.userData.stepId)) _box.expandByObject(o); });
   const _center = _box.getCenter(new THREE.Vector3());
-  const _size = _box.getSize(new THREE.Vector3());
   const _corners = [];
   for (const x of [_box.min.x, _box.max.x]) for (const y of [_box.min.y, _box.max.y]) for (const z of [_box.min.z, _box.max.z]) _corners.push(new THREE.Vector3(x, y, z));
-  const _target = _center.clone();
-  _target.y = _center.y - Math.min(0.35, _size.y * 0.15);
+  let _target = _center.clone();
   const EYE_Y = _center.y;
-  // per-machine framing margins: drill needs >=56px top; grinder needs >=16px sides
-  const _margins = { x: 0.8, yHi: 0.8 };
+  const _margins = { x: 0.8, yHi: 0.85, yLo: -0.45 };
   let _userMoved = false;
   let _measuredOnce = false;
   let _lastDistance = 0;
   function _fitDistance(aspect) {
     const tmpCam = new THREE.PerspectiveCamera(70, aspect, 0.1, 80);
     tmpCam.updateProjectionMatrix();
-    function ok(d) {
-      tmpCam.position.set(_center.x, EYE_Y, _center.z + d);
-      tmpCam.lookAt(_target);
-      tmpCam.updateMatrixWorld();
-      tmpCam.updateProjectionMatrix();
-      const proj = new THREE.Matrix4().multiplyMatrices(tmpCam.projectionMatrix, tmpCam.matrixWorldInverse);
-      for (const c of _corners) {
-        const v = c.clone().applyMatrix4(proj);
-        const nx = v.x, ny = v.y;
-        if (nx < -_margins.x || nx > _margins.x) return false;
-        if (ny < -0.8 || ny > _margins.yHi) return false;
+    const desiredCenterNdc = (_margins.yHi + _margins.yLo) / 2;
+    const tanHalfFov = Math.tan((70 * Math.PI / 180) / 2);
+    function fit(targetY) {
+      function ok(d) {
+        tmpCam.position.set(_center.x, EYE_Y, _center.z + d);
+        tmpCam.lookAt(_center.x, targetY, _center.z);
+        tmpCam.updateMatrixWorld();
+        tmpCam.updateProjectionMatrix();
+        const proj = new THREE.Matrix4().multiplyMatrices(tmpCam.projectionMatrix, tmpCam.matrixWorldInverse);
+        for (const c of _corners) {
+          const v = c.clone().applyMatrix4(proj);
+          if (v.x < -_margins.x || v.x > _margins.x) return false;
+          if (v.y < _margins.yLo || v.y > _margins.yHi) return false;
+        }
+        return true;
       }
-      return true;
+      let lo = 0.5, hi = 60;
+      while (!ok(hi) && hi < 400) hi *= 2;
+      for (let i = 0; i < 48; i++) { const m = (lo + hi) / 2; if (ok(m)) hi = m; else lo = m; }
+      return hi;
     }
-    let lo = 0.5, hi = 60;
-    while (!ok(hi) && hi < 400) hi *= 2;
-    for (let i = 0; i < 48; i++) { const m = (lo + hi) / 2; if (ok(m)) hi = m; else lo = m; }
-    return hi;
+    let targetY = _center.y;
+    let d = fit(targetY);
+    for (let i = 0; i < 3; i++) {
+      const offset = desiredCenterNdc * d * tanHalfFov;
+      targetY = _center.y - offset;
+      d = fit(targetY);
+    }
+    _target = new THREE.Vector3(_center.x, targetY, _center.z);
+    return d;
   }
   function _frameCamera() {
     const w = canvas.clientWidth || 800;
@@ -219,9 +228,16 @@ export function createGenericScene(canvas, opts = {}) {
       hit.userData.stepId = id;
       targets.push(hit);
       g.add(hit);
-      const marker = new THREE.Mesh(new THREE.SphereGeometry(0.15, 16, 16), new THREE.MeshBasicMaterial({ color: 0xffc94a, transparent: true, opacity: 0, depthWrite: false, depthTest: false }));
-      marker.renderOrder = 9999;
-      g.add(marker);
+      const marker = new THREE.Group();
+      const markerRing = new THREE.Mesh(new THREE.TorusGeometry(1, 0.12, 8, 32), new THREE.MeshBasicMaterial({ color: 0xffc94a, transparent: true, opacity: 0, depthWrite: false, depthTest: false }));
+      markerRing.renderOrder = 9999;
+      const markerCentre = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 12), new THREE.MeshBasicMaterial({ color: 0xffc94a, transparent: true, opacity: 0, depthWrite: false, depthTest: false }));
+      markerCentre.renderOrder = 9999;
+      marker.add(markerRing);
+      marker.add(markerCentre);
+      marker.userData = { ring: markerRing, centre: markerCentre };
+      marker.visible = false;
+      scene.add(marker);
       g.userData = { id, hit, marker, focus: false };
       machineGroup.add(g);
       hotspots[id] = g;
@@ -255,7 +271,7 @@ export function createGenericScene(canvas, opts = {}) {
   }
 
   let state = { locked: false };
-  function markDone(id) { const h = hotspots[id]; if (h) h.visible = false; }
+  function markDone(id) { const h = hotspots[id]; if (h) { h.visible = false; const m = h.userData && h.userData.marker; if (m) m.visible = false; } }
   function resetRound(plan) { if (isTrain) { Object.keys(hotspots).forEach((id) => { if (hotspots[id]) hotspots[id].visible = true; }); setPlan(plan); } }
   function lock() { state.locked = true; }
   function unlock() { state.locked = false; }
@@ -269,8 +285,13 @@ export function createGenericScene(canvas, opts = {}) {
       const focused = sid === id;
       h.userData.focus = focused;
       if (hit && hit.material) hit.material.opacity = 0;
-      if (marker && marker.material) { marker.material.opacity = focused ? 1.0 : 0; marker.material.depthTest = false; marker.renderOrder = 9999; }
-      h.scale.setScalar(focused ? 1.15 : 0.9);
+      if (marker) {
+        const ring = marker.userData && marker.userData.ring;
+        const centre = marker.userData && marker.userData.centre;
+        if (ring && ring.material) { ring.material.opacity = focused ? 0.9 : 0; ring.material.depthTest = false; ring.material.depthWrite = false; ring.renderOrder = 9999; }
+        if (centre && centre.material) { centre.material.opacity = focused ? 0.45 : 0; centre.material.depthTest = false; centre.material.depthWrite = false; centre.renderOrder = 9999; }
+        marker.renderOrder = 9999;
+      }
     });
   }
   function setPlan(p) {
@@ -287,6 +308,27 @@ export function createGenericScene(canvas, opts = {}) {
   // render loop
   function animate(t, frame) {
     if (arController) arController.update(frame);
+    if (isTrain) {
+      STEP_IDS.forEach((id) => {
+        const h = hotspots[id];
+        if (!h) return;
+        const marker = h.userData && h.userData.marker;
+        if (!marker) return;
+        if (!h.visible) { marker.visible = false; return; }
+        const focused = !!(h.userData && h.userData.focus);
+        marker.visible = focused;
+        if (!focused) return;
+        const wp = new THREE.Vector3();
+        h.getWorldPosition(wp);
+        marker.position.copy(wp);
+        marker.quaternion.copy(camera.quaternion);
+        const dist = camera.position.distanceTo(wp);
+        const fov = (camera.fov * Math.PI) / 180;
+        const focal = (canvas.clientHeight || 600) / 2 / Math.tan(fov / 2);
+        const desired = 11 * dist / Math.max(1, focal);
+        marker.scale.setScalar(desired);
+      });
+    }
     controls.update();
     renderer.render(scene, camera);
   }

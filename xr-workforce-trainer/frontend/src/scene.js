@@ -711,9 +711,16 @@ export function createPressScene(canvas, opts = {}) {
       hit.userData.stepId = id;
       targets.push(hit);
       g.add(hit);
-      const marker = new THREE.Mesh(new THREE.SphereGeometry(0.15, 16, 16), new THREE.MeshBasicMaterial({ color: 0xffc94a, transparent: true, opacity: 0, depthWrite: false, depthTest: false }));
-      marker.renderOrder = 9999;
-      g.add(marker);
+      const marker = new THREE.Group();
+      const markerRing = new THREE.Mesh(new THREE.TorusGeometry(1, 0.12, 8, 32), new THREE.MeshBasicMaterial({ color: 0xffc94a, transparent: true, opacity: 0, depthWrite: false, depthTest: false }));
+      markerRing.renderOrder = 9999;
+      const markerCentre = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 12), new THREE.MeshBasicMaterial({ color: 0xffc94a, transparent: true, opacity: 0, depthWrite: false, depthTest: false }));
+      markerCentre.renderOrder = 9999;
+      marker.add(markerRing);
+      marker.add(markerCentre);
+      marker.userData = { ring: markerRing, centre: markerCentre };
+      marker.visible = false;
+      scene.add(marker);
       g.userData = { id, hit, marker, focus: false };
       press.add(g);
       hotspots[id] = g;
@@ -753,40 +760,50 @@ export function createPressScene(canvas, opts = {}) {
   let pressFrameCorners = [];
   function pressFrameDistance(aspect) {
     press.updateWorldMatrix(true, true);
-    // measure the machine's own projected box only: exclude hotspot proxies
     const box = new THREE.Box3();
     press.traverse((o) => { if (o.isMesh && !(o.userData && o.userData.stepId)) box.expandByObject(o); });
     const center = box.getCenter(new THREE.Vector3());
-    const size = box.getSize(new THREE.Vector3());
-    const target = center.clone();
-    target.y = center.y - Math.min(0.4, size.y * 0.15);
-    const eyeY = center.y;
     const corners = [];
     for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z of [box.min.z, box.max.z]) corners.push(new THREE.Vector3(x, y, z));
     pressFrameCorners = corners;
     const tmpCam = new THREE.PerspectiveCamera(70, aspect, 0.1, 80);
     tmpCam.updateProjectionMatrix();
-    function ok(d) {
-      tmpCam.position.set(center.x, eyeY, center.z + d);
-      tmpCam.lookAt(target);
-      tmpCam.updateMatrixWorld();
-      tmpCam.updateProjectionMatrix();
-      const proj = new THREE.Matrix4().multiplyMatrices(tmpCam.projectionMatrix, tmpCam.matrixWorldInverse);
-      for (const c of corners) {
-        const v = c.clone().applyMatrix4(proj);
-        if (v.x < -0.8 || v.x > 0.8) return false;
-        if (v.y < -0.8 || v.y > 0.8) return false;
+    const MARGIN_X = 0.8;
+    const MARGIN_Y_HI = 0.85;
+    const MARGIN_Y_LO = -0.45;
+    const desiredCenterNdc = (MARGIN_Y_HI + MARGIN_Y_LO) / 2;
+    const tanHalfFov = Math.tan((70 * Math.PI / 180) / 2);
+    function fit(targetY) {
+      function ok(d) {
+        tmpCam.position.set(center.x, center.y, center.z + d);
+        tmpCam.lookAt(center.x, targetY, center.z);
+        tmpCam.updateMatrixWorld();
+        tmpCam.updateProjectionMatrix();
+        const proj = new THREE.Matrix4().multiplyMatrices(tmpCam.projectionMatrix, tmpCam.matrixWorldInverse);
+        for (const c of corners) {
+          const v = c.clone().applyMatrix4(proj);
+          if (v.x < -MARGIN_X || v.x > MARGIN_X) return false;
+          if (v.y < MARGIN_Y_LO || v.y > MARGIN_Y_HI) return false;
+        }
+        return true;
       }
-      return true;
+      let lo = 0.5, hi = 60;
+      while (!ok(hi) && hi < 400) hi *= 2;
+      for (let i = 0; i < 48; i++) { const m = (lo + hi) / 2; if (ok(m)) hi = m; else lo = m; }
+      return hi;
     }
-    let lo = 0.5, hi = 60;
-    while (!ok(hi) && hi < 400) hi *= 2;
-    for (let i = 0; i < 48; i++) { const m = (lo + hi) / 2; if (ok(m)) hi = m; else lo = m; }
-    pressFrameTarget = target;
-    pressFrameEyeY = eyeY;
+    let targetY = center.y;
+    let d = fit(targetY);
+    for (let i = 0; i < 3; i++) {
+      const offset = desiredCenterNdc * d * tanHalfFov;
+      targetY = center.y - offset;
+      d = fit(targetY);
+    }
+    pressFrameTarget = new THREE.Vector3(center.x, targetY, center.z);
+    pressFrameEyeY = center.y;
     pressFrameCenterX = center.x;
     pressFrameCenterZ = center.z;
-    return hi;
+    return d;
   }
   function frameCamera() {
     if (!isTrain || ar) return;
@@ -929,7 +946,7 @@ export function createPressScene(canvas, opts = {}) {
     estop.position.z = 0.3;
   }
 
-  function markDone(id) { applyStepVisual(id); const h = hotspots[id]; if (h) h.visible = false; }
+  function markDone(id) { applyStepVisual(id); const h = hotspots[id]; if (h) { h.visible = false; const m = h.userData && h.userData.marker; if (m) m.visible = false; } }
   function setFocus(id) {
     currentStepId = id;
     STEP_IDS.forEach((sid) => {
@@ -939,8 +956,13 @@ export function createPressScene(canvas, opts = {}) {
       const focused = sid === id;
       if (h.userData) h.userData.focus = focused;
       if (hit && hit.material) hit.material.opacity = 0;
-      if (marker && marker.material) { marker.material.opacity = focused ? 1.0 : 0; marker.material.depthTest = false; marker.renderOrder = 9999; }
-      h.scale.setScalar(focused ? 1.15 : 0.9);
+      if (marker) {
+        const ring = marker.userData && marker.userData.ring;
+        const centre = marker.userData && marker.userData.centre;
+        if (ring && ring.material) { ring.material.opacity = focused ? 0.9 : 0; ring.material.depthTest = false; ring.material.depthWrite = false; ring.renderOrder = 9999; }
+        if (centre && centre.material) { centre.material.opacity = focused ? 0.45 : 0; centre.material.depthTest = false; centre.material.depthWrite = false; centre.renderOrder = 9999; }
+        marker.renderOrder = 9999;
+      }
     });
   }
   function setPlan(plan = {}) {
@@ -1201,10 +1223,24 @@ export function createPressScene(canvas, opts = {}) {
     if (state.powered) {} // placeholder
 
     if (isTrain) {
-      STEP_IDS.forEach((id, i) => {
+      STEP_IDS.forEach((id) => {
         const h = hotspots[id];
-        if (!h || !h.visible) return;
-        h.quaternion.copy(camera.quaternion);
+        if (!h) return;
+        const marker = h.userData && h.userData.marker;
+        if (!marker) return;
+        if (!h.visible) { marker.visible = false; return; }
+        const focused = !!(h.userData && h.userData.focus);
+        marker.visible = focused;
+        if (!focused) return;
+        const wp = new THREE.Vector3();
+        h.getWorldPosition(wp);
+        marker.position.copy(wp);
+        marker.quaternion.copy(camera.quaternion);
+        const dist = camera.position.distanceTo(wp);
+        const fov = (camera.fov * Math.PI) / 180;
+        const focal = (canvas.clientHeight || 600) / 2 / Math.tan(fov / 2);
+        const desired = 11 * dist / Math.max(1, focal);
+        marker.scale.setScalar(desired);
       });
     }
 
