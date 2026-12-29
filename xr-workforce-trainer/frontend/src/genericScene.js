@@ -99,13 +99,10 @@ export function createGenericScene(canvas, opts = {}) {
   const _corners = [];
   for (const x of [_box.min.x, _box.max.x]) for (const y of [_box.min.y, _box.max.y]) for (const z of [_box.min.z, _box.max.z]) _corners.push(new THREE.Vector3(x, y, z));
   const _target = _center.clone();
-  _target.y = _center.y + Math.min(0.15, _size.y * 0.08);
-  const _eyeFactor = machineId === 'moulder' ? 0.12 : 0.3;
-  const EYE_Y = _target.y + Math.max(0.4, _size.y * _eyeFactor);
+  _target.y = _center.y;
+  const EYE_Y = _target.y;
   // per-machine framing margins: drill needs >=56px top; grinder needs >=16px sides
-  const _margins = machineId === 'drill' ? { x: 0.94, yHi: 0.86 }
-    : machineId === 'grinder' ? { x: 0.90, yHi: 0.9 }
-    : { x: 0.94, yHi: 0.9 };
+  const _margins = { x: 0.8, yHi: 0.8 };
   let _userMoved = false;
   let _measuredOnce = false;
   let _lastDistance = 0;
@@ -122,7 +119,7 @@ export function createGenericScene(canvas, opts = {}) {
         const v = c.clone().applyMatrix4(proj);
         const nx = v.x, ny = v.y;
         if (nx < -_margins.x || nx > _margins.x) return false;
-        if (ny < -0.85 || ny > _margins.yHi) return false;
+        if (ny < -0.8 || ny > _margins.yHi) return false;
       }
       return true;
     }
@@ -205,7 +202,7 @@ export function createGenericScene(canvas, opts = {}) {
     STEP_IDS.forEach((id, i) => {
       const g = new THREE.Group();
       const a = GENERIC_ANCHORS[machineId] && GENERIC_ANCHORS[machineId][id];
-      if (a) g.position.set(a[0], a[1], a[2] + 0.12);
+      if (a) g.position.set(a[0], a[1], a[2] + 0.2);
       else g.position.set((i - STEP_IDS.length / 2) * 0.3, 1.0, 0.62);
       const hitMat = new THREE.MeshBasicMaterial({ color: 0xf2a03d, transparent: true, opacity: 0.0, depthWrite: false, colorWrite: false });
       const hit = new THREE.Mesh(new THREE.SphereGeometry(0.3, 16, 16), hitMat);

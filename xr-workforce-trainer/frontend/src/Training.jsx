@@ -517,7 +517,7 @@ export default function Training({ navigate }) {
                 {(autoHint || hintArmed) && STEP_MAP[expected].hint && (
                   <div className="step-panel-hint">{STEP_MAP[expected].hint}</div>
                 )}
-                <div className="step-panel-action">Touch the {expected === 'isolate' ? 'isolator switch' : STEP_MAP[expected].short.toLowerCase()} on the machine in 3D</div>
+                                 <div className="step-panel-action">{({ isolate: 'Tap the isolator switch', visual: 'Tap the inspection point', flywheel: 'Tap the flywheel', guard: 'Tap the guard to close it', twohand: 'Tap the two-hand buttons', footpedal: 'Tap the foot pedal guard', oil: 'Tap the oil sight glass', estop: 'Tap the E-stop', chuckkey: 'Tap the chuck key', toolrest: 'Tap the tool rest', eyeshield: 'Tap the eye shield', lightcurtain: 'Tap the light curtain', gate: 'Tap the safety gate', heater: 'Tap the heater band' })[expected] || ('Tap the ' + (STEP_MAP[expected]?.short || '').toLowerCase())}</div>
                 {stepConfirm && <div className="step-panel-confirm">{stepConfirm}</div>}
                 {showFallback && (
                   <button type="button" className="step-panel-fallback" onClick={() => {

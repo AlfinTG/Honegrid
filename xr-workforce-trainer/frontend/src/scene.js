@@ -703,7 +703,7 @@ export function createPressScene(canvas, opts = {}) {
       const g = new THREE.Group();
       if (anchors[id]) g.position.copy(anchors[id]);
       // move proxy slightly forward so nothing occludes it
-      g.position.z += 0.12;
+      g.position.z += 0.2;
       const hit = new THREE.Mesh(new THREE.SphereGeometry(0.35, 16, 16), new THREE.MeshBasicMaterial({ color: 0xf2a03d, transparent: true, opacity: 0.0, depthWrite: false, colorWrite: false }));
       hit.userData.stepId = id;
       targets.push(hit);
@@ -755,8 +755,8 @@ export function createPressScene(canvas, opts = {}) {
     const center = box.getCenter(new THREE.Vector3());
     const size = box.getSize(new THREE.Vector3());
     const target = center.clone();
-    target.y = center.y + Math.min(0.15, size.y * 0.08);
-    const eyeY = target.y + Math.max(0.8, size.y * 0.4);
+    target.y = center.y;
+    const eyeY = target.y;
     const corners = [];
     for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z of [box.min.z, box.max.z]) corners.push(new THREE.Vector3(x, y, z));
     pressFrameCorners = corners;
@@ -770,8 +770,8 @@ export function createPressScene(canvas, opts = {}) {
       const proj = new THREE.Matrix4().multiplyMatrices(tmpCam.projectionMatrix, tmpCam.matrixWorldInverse);
       for (const c of corners) {
         const v = c.clone().applyMatrix4(proj);
-        if (v.x < -0.94 || v.x > 0.94) return false;
-        if (v.y < -0.85 || v.y > 0.9) return false;
+        if (v.x < -0.8 || v.x > 0.8) return false;
+        if (v.y < -0.8 || v.y > 0.8) return false;
       }
       return true;
     }
@@ -813,7 +813,7 @@ export function createPressScene(canvas, opts = {}) {
       }
       const w = canvas.clientWidth || 800, h = canvas.clientHeight || 600;
       const meas = { machine:'press', distance: camera.position.z - pressFrameCenterZ, aspect: w/h, widthFill:(maxX-minX)/2, heightFill:(maxY-minY)/2, topPx:(1-maxY)*h/2, bottomPx:(1+minY)*h/2, w, h };
-  
+    
 
     } catch(e){ console.warn('measure failed', e); }
     camera.updateProjectionMatrix();
