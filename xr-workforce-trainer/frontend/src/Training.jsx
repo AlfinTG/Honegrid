@@ -91,6 +91,9 @@ export default function Training({ navigate }) {
     setPhase('run');
   }
 
+  const stepOrder = (plan && Array.isArray(plan.stepOrder) && plan.stepOrder.length) ? plan.stepOrder : STEP_IDS;
+  const expected = stepOrder.find((s) => !done.includes(s));
+
   // resume an unfinished session
   useEffect(() => {
     let alive = true;
@@ -372,8 +375,7 @@ export default function Training({ navigate }) {
     navigate('/');
   }
 
-  const stepOrder = (plan && Array.isArray(plan.stepOrder) && plan.stepOrder.length) ? plan.stepOrder : STEP_IDS;
-  const expected = stepOrder.find((s) => !done.includes(s));
+
   const allowHints = plan && plan.showChecklist !== false;
   const autoHint = plan && plan.hintSteps && expected && plan.hintSteps.includes(expected);
   const hintText = expected && (autoHint || hintArmed) ? STEP_MAP[expected].hint : null;
