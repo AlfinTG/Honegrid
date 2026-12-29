@@ -97,6 +97,19 @@ function hose(g, mats, points) {
 }
 
 
+
+function edgeWear(g, mats, bw, bd) {
+  const wearMat = new THREE.MeshStandardMaterial({ color: 0x3a4048, metalness: 0.1, roughness: 0.85 });
+  const rustMat = new THREE.MeshStandardMaterial({ color: 0x5a4a3a, metalness: 0.3, roughness: 0.85 });
+  // darker edge strips on base top
+  g.add(box(bw, 0.02, 0.06, wearMat, 0, 0.01, bd / 2 - 0.03));
+  g.add(box(bw, 0.02, 0.06, wearMat, 0, 0.01, -bd / 2 + 0.03));
+  g.add(box(0.06, 0.02, bd, wearMat, bw / 2 - 0.03, 0.01, 0));
+  g.add(box(0.06, 0.02, bd, wearMat, -bw / 2 + 0.03, 0.01, 0));
+  // small rust scuff on base top
+  g.add(box(0.18, 0.015, 0.12, rustMat, bw * 0.25, 0.02, bd * 0.15));
+}
+
 // ---- LATHE: long bed, headstock + chuck on left, tailstock right, tool post, legs ----
 export function buildLatheModel(mats) {
   const { steelDark, steelMid, steelLight, painted, rubber } = mats;
@@ -150,6 +163,7 @@ export function buildLatheModel(mats) {
   for (const x of [-0.6, 0.0, 0.6]) {
     g.add(box(0.12, 0.12, 0.12, steelMid, x, 0.38, 0));
   }
+  edgeWear(g, mats, 1.9, 0.6);
   // detail
   nameplate(g, mats, 'HMT-NH26', -0.72, 1.75, 0.24, 0);
   warningLabel(g, mats, 'DANGER', -0.72, 1.2, 0.22, 0);
@@ -189,6 +203,7 @@ export function buildDrillModel(mats) {
   g.add(cyl(0.13, 0.28, steelDark, -0.02, 2.02, -0.2, 'z'));
   // control box
   g.add(box(0.14, 0.18, 0.1, rubber, 0.34, 1.8, 0.12));
+  edgeWear(g, mats, 0.45, 0.45);
   // detail
   nameplate(g, mats, 'BFW-40', -0.1, 0.85, 0.24, 0);
   warningLabel(g, mats, 'DANGER', 0.34, 1.95, 0.17, 0);
@@ -227,6 +242,7 @@ export function buildGrinderModel(mats) {
   g.add(box(0.1, 0.14, 0.08, steelDark, 0.22, 1.0, 0.16));
   // top guard / motor cover
   g.add(box(0.66, 0.06, 0.3, painted, 0, 1.32, 0));
+  edgeWear(g, mats, 0.55, 0.45);
   // detail
   nameplate(g, mats, 'BFW-40G', 0, 1.05, 0.18, 0);
   warningLabel(g, mats, 'DANGER', -0.34, 1.18, 0.24, 0);
@@ -315,12 +331,13 @@ export function buildMoulderModel(mats) {
   g.add(box(0.09, 0.6, 0.09, steelLight, 1.1, 0.8, -0.6));
   // name plate
   g.add(box(0.55, 0.14, 0.03, steelLight, -0.65, 0.48, 0.5));
+  edgeWear(g, mats, 2.2, 1.1);
   // detail
   nameplate(g, mats, 'HMT-MP80', 1.4, 1.6, 0.56, 0);
   warningLabel(g, mats, 'DANGER', -0.15, 0.6, 0.5, 0);
   warningLabel(g, mats, 'CAUTION', -0.15, 1.9, 0.5, 0);
   bolts(g, mats, [[-0.65,0.32,0.5],[0.3,0.32,0.5],[1.4,0.8,0.56]]);
-  hose(g, mats, [[0.3,1.8,0.14],[0.5,1.6,0.2],[0.9,1.4,0.3],[1.2,1.2,0.4],[1.4,1.0,0.45]]);
+  hose(g, mats, [[0.3,1.7,0.14],[0.5,1.3,0.18],[0.8,0.8,0.28],[1.1,0.6,0.38],[1.3,0.85,0.42],[1.4,1.0,0.45]]);
   hazardTape(g, mats, -0.15, 0.5, 0.5, 1.0, 0.08, 0);
   hazardTape(g, mats, -0.15, 1.95, 0.5, 1.0, 0.08, 0);
   g.scale.y = 1.1;
@@ -399,12 +416,13 @@ export function buildBrakeModel(mats) {
   g.add(box(0.06, 0.06, 0.04, steelLight, 1.48, 1.0, 0.58));
   // E-stop on the control box
   g.add(cyl(0.045, 0.06, new THREE.MeshStandardMaterial({ color: 0xc0392b, metalness: 0.2, roughness: 0.5 }), 1.38, 0.95, 0.58));
+  edgeWear(g, mats, 2.5, 0.62);
   // detail
   nameplate(g, mats, 'HMT-PB60', 1.38, 1.3, 0.58, 0);
   warningLabel(g, mats, 'DANGER', 0, 0.9, 0.31, 0);
   warningLabel(g, mats, 'CAUTION', -0.9, 0.9, 0.49, 0);
   bolts(g, mats, [[-1.0,0.68,0.42],[1.0,0.68,0.42],[-0.9,0.62,-0.22],[0.9,0.62,-0.22],[1.18,0.48,0.0]]);
-  hose(g, mats, [[1.38,1.12,0.5],[1.3,0.8,0.5],[0.9,0.6,0.55],[0.4,0.5,0.6],[0,0.4,0.72]]);
+  hose(g, mats, [[1.38,1.05,0.5],[1.3,0.7,0.5],[1.0,0.45,0.52],[0.6,0.4,0.55],[0.2,0.38,0.6],[0,0.35,0.65]]);
   hazardTape(g, mats, -1.0, 0.68, 0.46, 0.14, 1.05, 0);
   hazardTape(g, mats, 1.0, 0.68, 0.46, 0.14, 1.05, 0);
   return g;

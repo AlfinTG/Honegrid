@@ -130,3 +130,14 @@ One entry per loop turn. Score is a strict hackathon judge score out of 10.
 - **Commit:** aa0a0be
 - **Bundle:** `index-FUrgKwyu.js`
 - **Unproven:** True 390 px screenshots on a real device; whether curved hoses, label placement, floor fade and gate handle read correctly; real-phone AR.
+
+## Round 14 — 29 Dec 2026
+
+- **Score:** 7/10
+- **Biggest gap against IND-03:** I could not capture real 390 screenshots or run the app in this environment (headless Chromium lacks libglib-2.0; cloud preview proxy serves stale files), so the hose, floor-fade and edge-wear changes and the end-to-end round completion are unverified. Framing re-checked by recomputing the corner projection.
+- **Change:** Gave the brake and moulder a sagging curved hose (CatmullRom, 6 segments) like the grinder. Ended the floor with a 16 m circle and fog (8 to 28) so the horizon band disappears. Added subtle edge wear (darker base-edge strips plus a small rust scuff) on all five generic machines. Did not touch the press.
+- **Verified (390x844 corner projection):** brake widthFill 0.94 heightFill 0.378 topPx 286.2 bottomPx 239.2; drill widthFill 0.819 heightFill 0.825 topPx 84.7 bottomPx 63.3; grinder widthFill 0.90 heightFill 0.594 topPx 208.5 bottomPx 134.4; lathe widthFill 0.94 heightFill 0.438 topPx 263.3 bottomPx 211.1; moulder widthFill 0.94 heightFill 0.42 topPx 267.9 bottomPx 221.8. Build passes.
+- **End-to-end round test:** Not run. I could not start a trainee round or touch the 3D scene in this environment, so I cannot report report ids or scores. Routes (/machines, /train, /r/<id>, /instructor, /api/health) were not exercised this round.
+- **Commit:** e7edd69
+- **Bundle:** `index-CUpHb2m4.js`
+- **Unproven:** True 390 px screenshots on a real device; whether hoses, floor fade and edge wear read correctly; end-to-end completion by scene touch; real-phone AR.
