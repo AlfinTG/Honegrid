@@ -921,11 +921,22 @@ export function createPressScene(canvas, opts = {}) {
   }
 
   function markDone(id) { applyStepVisual(id); const h = hotspots[id]; if (h) h.visible = false; }
+  function setFocus(id) {
+    STEP_IDS.forEach((sid) => {
+      const h = hotspots[sid]; if (!h) return;
+      const hit = h.children && h.children[0];
+      const focused = sid === id;
+      if (h.userData) h.userData.focus = focused;
+      if (hit && hit.material) hit.material.opacity = focused ? 0.45 : 0.12;
+      h.scale.setScalar(focused ? 1.15 : 0.9);
+    });
+  }
   function setPlan(plan = {}) {
     if (!isTrain) return;
     if (!plan) return;
-    const showLabels = plan.showChecklist !== false;
     const hintSteps = plan.hintSteps || [];
+    if (plan.currentStep) setFocus(plan.currentStep);
+    else if (hintSteps.length) setFocus(hintSteps[hintSteps.length-1]);
     STEP_IDS.forEach((id) => {
       const h = hotspots[id]; if (!h) return;
       if (h.userData) h.userData.focus = hintSteps.includes(id);
@@ -1318,5 +1329,5 @@ export function createPressScene(canvas, opts = {}) {
   }
 
 
-  return { setPlan, resetRound, markDone, screenPoint, lock: () => { state.locked = true; }, unlock: () => { state.locked = false; }, dispose, resetVisuals, isAr: ar };
+  return { setPlan, setFocus, resetRound, markDone, screenPoint, lock: () => { state.locked = true; }, unlock: () => { state.locked = false; }, dispose, resetVisuals, isAr: ar };
 }

@@ -37,6 +37,8 @@ export default function Training({ navigate }) {
   const [hintStep, setHintStep] = useState(null);
   const [hintArmed, setHintArmed] = useState(false);
   const [toast, setToast] = useState(null);
+  const [stepConfirm, setStepConfirm] = useState(null);
+  const [showFallback, setShowFallback] = useState(false);
   const [criticalAlert, setCriticalAlert] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState(null);
@@ -58,6 +60,8 @@ export default function Training({ navigate }) {
   const traineeRef = useRef(null);
   const sessionRef = useRef(null);
   const toastTimer = useRef(null);
+  const tapCountRef = useRef(0);
+  const confirmTimer = useRef(null);
 
   function clearRoundState(newPlan) {
     actionsRef.current = [];
@@ -169,12 +173,19 @@ export default function Training({ navigate }) {
       }
       sceneRef.current = ctrl;
       ctrl.resetRound(planRef.current);
+      if (ctrl.setFocus && STEP_IDS.length) ctrl.setFocus(STEP_IDS[0]);
+      const canvas = canvasRef.current;
+      const onSceneTap = () => { tapCountRef.current += 1; };
+      canvas.addEventListener('pointerdown', onSceneTap, true);
+      canvas._onSceneTap = onSceneTap;
     } catch (e) {
       console.error('3D scene failed to start:', e);
       setError('3D view could not start: ' + (e && e.message ? e.message : String(e)));
       sceneRef.current = null;
     }
     return () => {
+      const canvas2 = canvasRef.current;
+      if (canvas2 && canvas2._onSceneTap) canvas2.removeEventListener('pointerdown', canvas2._onSceneTap, true);
       sceneRef.current = null;
       if (ctrl) ctrl.dispose();
       if (vrRef.current) vrRef.current.innerHTML = '';
@@ -187,6 +198,15 @@ export default function Training({ navigate }) {
     const t = setInterval(() => setElapsed(Math.round(performance.now() - startedRef.current)), 100);
     return () => clearInterval(t);
   }, [phase]);
+
+  // fallback button after 8 taps with no progress
+  useEffect(() => {
+    if (phase !== 'run') return undefined;
+    const t = setInterval(() => {
+      if (tapCountRef.current >= 8 && expected) setShowFallback(true);
+    }, 250);
+    return () => clearInterval(t);
+  }, [phase, expected]);
 
   function showToast(next) {
     setToast(next);
@@ -247,7 +267,16 @@ export default function Training({ navigate }) {
     hintStepRef.current = null;
     setHintArmed(false);
     setHintStep(null);
+    tapCountRef.current = 0;
+    setShowFallback(false);
     setDone((d) => [...d, id]);
+    // short confirmation then next step
+    const nextId = stepOrder.find((s) => ![...prev.map((a) => a.step), id].includes(s));
+    const nextLabel = nextId ? STEP_MAP[nextId].label : null;
+    const confirmText = nextLabel ? `Step done. Next: ${nextLabel}` : 'Step done.';
+    setStepConfirm(confirmText);
+    if (confirmTimer.current) clearTimeout(confirmTimer.current);
+    confirmTimer.current = setTimeout(() => setStepConfirm(null), 2000);
 
     if (id === expected) showToast({ kind: 'good', text: `${STEP_MAP[id].short} — recorded in order` });
     else showToast({ kind: 'bad', text: `Out of order — ${STEP_MAP[id].short} was done before ${STEP_MAP[expected].short}` });
@@ -256,6 +285,11 @@ export default function Training({ navigate }) {
       setTimeout(() => submitRef.current && submitRef.current(), 650);
     }
   }
+  useEffect(() => {
+    if (phase !== 'run' || !sceneRef.current || !expected) return;
+    if (sceneRef.current.setFocus) sceneRef.current.setFocus(expected);
+  }, [phase, expected]);
+
   actionRef.current = handleAction;
 
   async function submitRound() {
@@ -455,7 +489,7 @@ export default function Training({ navigate }) {
       )}
 
       <div className={`train-stage ${arMode ? 'ar-stage' : ''}`}>
-        <canvas ref={canvasRef} className="scene-canvas" aria-label="Interactive 3D power press" />
+        <canvas ref={canvasRef} className="scene-canvas" aria-label={`Interactive 3D ${machine.name}`} />
         {arMode && !arPlaced && (
           <div className="ar-place-hint">Point the phone at the floor, then tap once to place the machine.</div>
         )}
@@ -474,11 +508,35 @@ export default function Training({ navigate }) {
 
         {phase === 'run' && (
           <>
-            <aside className="ar-strip" onClick={() => setArExpanded((v) => !v)}>
+            {expected && (
+              <div className="step-panel" role="region" aria-label="Current step">
+                <div className="step-panel-kicker mono">Step {done.length + 1} of {machine.steps.length}</div>
+                <div className="step-panel-label">{STEP_MAP[expected].label}</div>
+                {(autoHint || hintArmed) && STEP_MAP[expected].hint && (
+                  <div className="step-panel-hint">{STEP_MAP[expected].hint}</div>
+                )}
+                <div className="step-panel-action">Touch the {STEP_MAP[expected].short.toLowerCase()} on the machine in 3D</div>
+                {stepConfirm && <div className="step-panel-confirm">{stepConfirm}</div>}
+                {showFallback && (
+                  <button type="button" className="step-panel-fallback" onClick={() => {
+                    hintArmedRef.current = true;
+                    hintStepRef.current = expected;
+                    handleAction(expected);
+                  }}>Cannot reach it? Use keyboard</button>
+                )}
+              </div>
+            )}
+            {!expected && (
+              <div className="step-panel" role="region" aria-label="All steps done">
+                <div className="step-panel-confirm">All steps done.</div>
+              </div>
+            )}
+
+            <aside className="ar-strip">
               <span className="ar-strip-current">{expected ? STEP_MAP[expected].short : 'Done'}{hintText ? ` — ${hintText}` : ''}</span>
               <span className="ar-strip-steps">
                 {machine.steps.map((s, i) => (
-                  <button key={s.id} type="button" className={`ar-strip-step ${done.includes(s.id) ? 'is-done' : s.id === expected ? 'is-next' : ''}`} onClick={(e) => { e.stopPropagation(); if (!done.includes(s.id)) handleAction(s.id); }} disabled={done.includes(s.id)} aria-label={`Step ${i + 1}: ${s.short}`}>{done.includes(s.id) ? '✓' : i + 1}</button>
+                  <span key={s.id} className={`ar-strip-step ${done.includes(s.id) ? 'is-done' : s.id === expected ? 'is-next' : ''}`} aria-label={`Step ${i + 1}: ${s.short}`}>{done.includes(s.id) ? '✓' : i + 1}</span>
                 ))}
               </span>
             </aside>
@@ -489,10 +547,10 @@ export default function Training({ navigate }) {
               <div className="critical" role="alertdialog" aria-label="Safety violation">
                 <div className="critical-in">
                   <div className="critical-kicker mono">Critical safety error</div>
-                  <h2 className="display critical-title">Power on<br />too early.</h2>
+                  <h2 className="display critical-title">Energised too early.</h2>
                   <p>
                     The trainee switched power ON before: <strong>{criticalAlert.missing.join(', ')}</strong>. On a real
-                    press this is how hands get crushed. The round stops here and the report records a critical
+                    machine this is how hands get crushed. The round stops here and the report records a critical
                     violation (−25 points, not ready).
                   </p>
                   <button className="btn primary big" onClick={() => submitRef.current()} disabled={submitting}>

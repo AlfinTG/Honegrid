@@ -248,7 +248,23 @@ export function createGenericScene(canvas, opts = {}) {
   function resetRound(plan) { /* no-op for generic */ }
   function lock() { state.locked = true; }
   function unlock() { state.locked = false; }
-  function setPlan(p) { /* no-op */ }
+  function setFocus(id) {
+    STEP_IDS.forEach((sid) => {
+      const h = hotspots[sid];
+      if (!h) return;
+      const hit = h.children && h.children[0];
+      const focused = sid === id;
+      h.userData.focus = focused;
+      if (hit && hit.material) {
+        hit.material.opacity = focused ? 0.45 : 0.12;
+      }
+      h.scale.setScalar(focused ? 1.15 : 0.9);
+    });
+  }
+  function setPlan(p) {
+    if (p && p.currentStep) setFocus(p.currentStep);
+    else if (p && Array.isArray(p.hintSteps) && p.hintSteps.length) setFocus(p.hintSteps[p.hintSteps.length-1]);
+  }
   function dispose() {
     renderer.setAnimationLoop(null);
     window.removeEventListener('resize', _frameCamera);
@@ -297,5 +313,5 @@ export function createGenericScene(canvas, opts = {}) {
   }
   canvas.addEventListener('touchstart', onTouch, { passive: true });
 
-  return { markDone, resetRound, lock, unlock, setPlan, dispose, targets, hotspots };
+  return { markDone, resetRound, lock, unlock, setPlan, setFocus, dispose, targets, hotspots };
 }
