@@ -753,7 +753,6 @@ export function createPressScene(canvas, opts = {}) {
     const corners = [];
     for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z of [box.min.z, box.max.z]) corners.push(new THREE.Vector3(x, y, z));
     pressFrameCorners = corners;
-    console.log('[press] bbox size', size.x.toFixed(2), size.y.toFixed(2), size.z.toFixed(2), 'corners', corners.length, 'aspect', aspect.toFixed(3));
     const tmpCam = new THREE.PerspectiveCamera(70, aspect, 0.1, 80);
     tmpCam.updateProjectionMatrix();
     function ok(d) {
@@ -807,7 +806,7 @@ export function createPressScene(canvas, opts = {}) {
       }
       const w = canvas.clientWidth || 800, h = canvas.clientHeight || 600;
       const meas = { machine:'press', distance: camera.position.z - pressFrameCenterZ, aspect: w/h, widthFill:(maxX-minX)/2, heightFill:(maxY-minY)/2, topPx:(1-maxY)*h/2, bottomPx:(1+minY)*h/2, w, h };
-      console.log('[pressScene][measure] ' + JSON.stringify(meas));
+      console.log('[frame] press distance=' + meas.distance.toFixed(3) + ' widthFill=' + meas.widthFill.toFixed(3) + ' heightFill=' + meas.heightFill.toFixed(3) + ' topPx=' + meas.topPx.toFixed(1) + ' bottomPx=' + meas.bottomPx.toFixed(1));
       window.__frameMeasure = meas;
       window.__frameMeasureAll = window.__frameMeasureAll || {};
       window.__frameMeasureAll.press = meas;

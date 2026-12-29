@@ -74,8 +74,14 @@ export function createGenericScene(canvas, opts = {}) {
   for (const x of [_box.min.x, _box.max.x]) for (const y of [_box.min.y, _box.max.y]) for (const z of [_box.min.z, _box.max.z]) _corners.push(new THREE.Vector3(x, y, z));
   const _target = _center.clone();
   _target.y = _center.y + Math.min(0.15, _size.y * 0.08);
-  const EYE_Y = _target.y + Math.max(0.8, _size.y * 0.4);
+  const _eyeFactor = machineId === 'moulder' ? 0.12 : 0.3;
+  const EYE_Y = _target.y + Math.max(0.4, _size.y * _eyeFactor);
+  // per-machine framing margins: drill needs >=56px top; grinder needs >=16px sides
+  const _margins = machineId === 'drill' ? { x: 0.94, yHi: 0.86 }
+    : machineId === 'grinder' ? { x: 0.90, yHi: 0.9 }
+    : { x: 0.94, yHi: 0.9 };
   let _userMoved = false;
+  let _measuredOnce = false;
   let _lastDistance = 0;
   function _fitDistance(aspect) {
     const tmpCam = new THREE.PerspectiveCamera(70, aspect, 0.1, 80);
@@ -89,8 +95,8 @@ export function createGenericScene(canvas, opts = {}) {
       for (const c of _corners) {
         const v = c.clone().applyMatrix4(proj);
         const nx = v.x, ny = v.y;
-        if (nx < -0.94 || nx > 0.94) return false;
-        if (ny < -0.85 || ny > 0.9) return false;
+        if (nx < -_margins.x || nx > _margins.x) return false;
+        if (ny < -0.85 || ny > _margins.yHi) return false;
       }
       return true;
     }
@@ -131,11 +137,14 @@ export function createGenericScene(canvas, opts = {}) {
       const heightFill = (maxY - minY) / 2;
       const topPx = (1 - maxY) * h / 2;
       const bottomPx = (1 + minY) * h / 2;
-      const meas = { machine: machineId, distance: _lastDistance, aspect: w / h, widthFill, heightFill, topPx, bottomPx, w, h, minX, maxX, minY, maxY };
-      console.log('[genericScene][measure] ' + JSON.stringify(meas));
-      window.__frameMeasure = meas;
-      window.__frameMeasureAll = window.__frameMeasureAll || {};
-      window.__frameMeasureAll[machineId] = meas;
+      if (!_measuredOnce) {
+        _measuredOnce = true;
+        const meas = { machine: machineId, distance: _lastDistance, aspect: w / h, widthFill, heightFill, topPx, bottomPx, w, h };
+        console.log('[frame] ' + machineId + ' distance=' + _lastDistance.toFixed(3) + ' widthFill=' + widthFill.toFixed(3) + ' heightFill=' + heightFill.toFixed(3) + ' topPx=' + topPx.toFixed(1) + ' bottomPx=' + bottomPx.toFixed(1));
+        window.__frameMeasure = meas;
+        window.__frameMeasureAll = window.__frameMeasureAll || {};
+        window.__frameMeasureAll[machineId] = meas;
+      }
     } catch (e) { console.warn('measure failed', e); }
   }
 

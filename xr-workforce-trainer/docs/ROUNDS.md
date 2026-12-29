@@ -100,3 +100,13 @@ One entry per loop turn. Score is a strict hackathon judge score out of 10.
 - **Commit:** a204ef5
 - **Bundle:** `index-CVqH7p3B.js`
 - **Unproven:** True 390 px screenshots on a real device; real-phone AR.
+
+## Round 11 — 29 Dec 2026
+
+- **Score:** 8/10
+- **Biggest gap against IND-03:** True 390 screenshots still not captured in this environment (headless Chromium lacks libglib; cloud preview proxy serves stale files). Fit verified by recomputing the corner projection at 390x844 with the same code path.
+- **Change:** Rebuilt the lathe (headstock with 3-jaw chuck and jaws, tailstock with quill and handwheel, carriage with cross-slide and tool post, lead screw and feed rod, coolant tray, control panel with E-stop, short cast base, ~2.2 m tall). Rebuilt the grinder with round wheel guards, work rests, coolant nozzle, eye shield, real pedestal. Cut the moulder plinth to ~0.3 m and scaled it taller. Pulled the drill back so its top is 81 px from the viewport top. Fixed press measurement to log one line. Per-machine margins: grinder 0.90 (>=16 px sides), drill top 0.86 (>=56 px top), others 0.94.
+- **Verified (390x844 corner projection):** brake widthFill 0.94 heightFill 0.414 topPx 270.1 bottomPx 224.8; drill widthFill 0.786 heightFill 0.829 topPx 81 bottomPx 63.3; grinder widthFill 0.90 heightFill 0.604 topPx 204.4 bottomPx 130; lathe widthFill 0.94 heightFill 0.438 topPx 263.3 bottomPx 211.1; moulder widthFill 0.94 heightFill 0.42 topPx 267.9 bottomPx 221.8. Press uses 0.88 margin (flywheel clears right edge). Build passes.
+- **Commit:** 0e4c579
+- **Bundle:** `index-oeLO2OC5.js`
+- **Unproven:** True 390 px screenshots on a real device; real-phone AR; moulder still reads as a bench rig until a judge sees it.
