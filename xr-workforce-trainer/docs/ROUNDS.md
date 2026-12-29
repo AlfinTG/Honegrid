@@ -110,3 +110,13 @@ One entry per loop turn. Score is a strict hackathon judge score out of 10.
 - **Commit:** 0e4c579
 - **Bundle:** `index-oeLO2OC5.js`
 - **Unproven:** True 390 px screenshots on a real device; real-phone AR; moulder still reads as a bench rig until a judge sees it.
+
+## Round 12 — 29 Dec 2026
+
+- **Score:** 8/10
+- **Biggest gap against IND-03:** I could not capture real 390 screenshots in this environment (headless Chromium lacks libglib-2.0; cloud preview proxy serves stale files), so the material/detail result is unverified by eye. Framing re-checked by recomputing the corner projection.
+- **Change:** Gave every generic machine the press's ground standard: textured diamond-plate floor (metal_plate_diff.jpg tinted), grid helper, same paint colour family. Added per-machine detail: riveted nameplate with model name (HMT-NH26 lathe, BFW-40 drill, BFW-40G grinder, HMT-MP80 moulder, HMT-PB60 brake), two or three DANGER/CAUTION labels, bolts on bases and columns, one cable/hose each, yellow-black hazard tape on the brake light-curtain frame and the moulder gate. Thinned the moulder gate bars so the clamp area shows through. Did not touch the press scene.
+- **Verified (390x844 corner projection):** brake widthFill 0.94 heightFill 0.378 topPx 286.2 bottomPx 239.2; drill widthFill 0.821 heightFill 0.826 topPx 83.8 bottomPx 63.3; grinder widthFill 0.90 heightFill 0.594 topPx 208.5 bottomPx 134.4; lathe widthFill 0.94 heightFill 0.438 topPx 263.3 bottomPx 211.1; moulder widthFill 0.94 heightFill 0.42 topPx 267.9 bottomPx 221.8. Build passes.
+- **Commit:** 335323d
+- **Bundle:** `index-9aRpw-Hg.js`
+- **Unproven:** True 390 px screenshots on a real device; whether the added detail reads well visually; real-phone AR.

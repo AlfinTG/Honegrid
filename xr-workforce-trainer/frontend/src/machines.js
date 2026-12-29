@@ -19,6 +19,87 @@ function cyl(r, h, mat, x, y, z, axis) {
   return m;
 }
 
+function textTexture(text, w, h, bg, fg, fontSize, bold) {
+  if (typeof document === 'undefined') return null;
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = fg; ctx.font = (bold ? 'bold ' : '') + fontSize + 'px sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(text, w/2, h/2);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+function hazardTexture(w, h) {
+  if (typeof document === 'undefined') return null;
+  if (typeof document === 'undefined') return null;
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#d9a441'; ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = '#1a1a1a';
+  const step = 16;
+  for (let i = -h; i < w + h; i += step) {
+    ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i + h, h); ctx.lineTo(i + h - step, h); ctx.lineTo(i - step, 0); ctx.closePath(); ctx.fill();
+  }
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+function nameplate(g, mats, text, x, y, z, rotY) {
+  const _npTex = textTexture(text, 256, 96, '#c8cdd4', '#1a1a1a', 28, true);
+  const plateMat = new THREE.MeshStandardMaterial({ color: 0xb0b8c0, metalness: 0.85, roughness: 0.3, ...(_npTex ? { map: _npTex } : {}) });
+  const plate = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.12, 0.02), plateMat);
+  plate.position.set(x, y, z);
+  if (rotY) plate.rotation.y = rotY;
+  plate.castShadow = true; g.add(plate);
+  // rivets
+  const rivetMat = mats.steelLight || new THREE.MeshStandardMaterial({ color: 0xb0b8c0, metalness: 0.9, roughness: 0.25 });
+  for (const [rx, ry] of [[-0.13, 0.045], [0.13, 0.045], [-0.13, -0.045], [0.13, -0.045]]) {
+    const rivet = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.025, 8), rivetMat);
+    rivet.rotation.x = Math.PI / 2;
+    rivet.position.set(x + rx, y + ry, z + 0.015);
+    if (rotY) rivet.rotation.y = rotY;
+    g.add(rivet);
+  }
+}
+function warningLabel(g, mats, text, x, y, z, rotY) {
+  const _wlTex = textTexture(text, 256, 96, '#9a1a1a', '#ffffff', 22, true);
+  const mat = new THREE.MeshStandardMaterial({ color: 0x9a1a1a, metalness: 0.2, roughness: 0.55, ...(_wlTex ? { map: _wlTex } : {}) });
+  const label = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.09), mat);
+  label.position.set(x, y, z);
+  if (rotY) label.rotation.y = rotY;
+  g.add(label);
+}
+function bolts(g, mats, positions) {
+  const boltMat = mats.steelLight || new THREE.MeshStandardMaterial({ color: 0xb0b8c0, metalness: 0.9, roughness: 0.25 });
+  for (const [x, y, z] of positions) {
+    const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.04, 8), boltMat);
+    bolt.rotation.x = Math.PI / 2;
+    bolt.position.set(x, y, z);
+    g.add(bolt);
+  }
+}
+function hazardTape(g, mats, x, y, z, w, h, rotY) {
+  const _htTex = hazardTexture(128, 32);
+  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.3, roughness: 0.5, ...(_htTex ? { map: _htTex } : {}) });
+  const tape = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+  tape.position.set(x, y, z);
+  if (rotY) tape.rotation.y = rotY;
+  g.add(tape);
+}
+function cable(g, mats, from, to) {
+  const cableMat = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, metalness: 0.1, roughness: 0.9 });
+  const v1 = new THREE.Vector3(...from), v2 = new THREE.Vector3(...to);
+  const len = v1.distanceTo(v2);
+  const mid = v1.clone().add(v2).multiplyScalar(0.5);
+  const dir = v2.clone().sub(v1).normalize();
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, len, 8), cableMat);
+  m.position.copy(mid);
+  const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+  m.quaternion.copy(q);
+  g.add(m);
+}
+
+
 // ---- LATHE: long bed, headstock + chuck on left, tailstock right, tool post, legs ----
 export function buildLatheModel(mats) {
   const { steelDark, steelMid, steelLight, painted, rubber } = mats;
@@ -72,6 +153,12 @@ export function buildLatheModel(mats) {
   for (const x of [-0.6, 0.0, 0.6]) {
     g.add(box(0.12, 0.12, 0.12, steelMid, x, 0.38, 0));
   }
+  // detail
+  nameplate(g, mats, 'HMT-NH26', -0.72, 1.75, 0.24, 0);
+  warningLabel(g, mats, 'DANGER', 0.1, 0.95, 0.18, 0);
+  warningLabel(g, mats, 'CAUTION', -0.5, 0.95, 0.18, 0);
+  bolts(g, mats, [[-0.6,0.38,0.18],[0.6,0.38,0.18],[0,0.38,-0.18],[-0.3,0.55,0.18],[0.3,0.55,0.18]]);
+  cable(g, mats, [-0.72,0.5,0.24], [0.4,0.4,0.18]);
   return g;
 }
 // ---- DRILL: base, column, table, spindle head, belt guard, chuck key ----
@@ -105,6 +192,12 @@ export function buildDrillModel(mats) {
   g.add(cyl(0.13, 0.28, steelDark, -0.02, 2.02, -0.2, 'z'));
   // control box
   g.add(box(0.14, 0.18, 0.1, rubber, 0.34, 1.8, 0.12));
+  // detail
+  nameplate(g, mats, 'BFW-40', -0.1, 0.85, 0.24, 0);
+  warningLabel(g, mats, 'DANGER', 0.34, 1.95, 0.18, 0);
+  warningLabel(g, mats, 'CAUTION', 0.06, 1.0, 0.22, 0);
+  bolts(g, mats, [[-0.1,0.88,-0.02],[0.1,0.88,-0.02],[0.34,1.7,0.12]]);
+  cable(g, mats, [-0.02,2.02,-0.34], [0.34,1.8,0.12]);
   return g;
 }
 
@@ -137,6 +230,12 @@ export function buildGrinderModel(mats) {
   g.add(box(0.1, 0.14, 0.08, steelDark, 0.22, 1.0, 0.16));
   // top guard / motor cover
   g.add(box(0.66, 0.06, 0.3, painted, 0, 1.32, 0));
+  // detail
+  nameplate(g, mats, 'BFW-40G', 0, 1.05, 0.18, 0);
+  warningLabel(g, mats, 'DANGER', -0.34, 1.18, 0.26, 0);
+  warningLabel(g, mats, 'EYE', 0.34, 1.18, 0.26, 0);
+  bolts(g, mats, [[-0.34,1.0,0.18],[0.34,1.0,0.18],[0,1.0,0.14]]);
+  cable(g, mats, [-0.2,1.2,0.2], [0.22,1.0,0.16]);
   return g;
 }
 export function buildMoulderModel(mats) {
@@ -219,6 +318,14 @@ export function buildMoulderModel(mats) {
   g.add(box(0.09, 0.6, 0.09, steelLight, 1.1, 0.8, -0.6));
   // name plate
   g.add(box(0.55, 0.14, 0.03, steelLight, -0.65, 0.48, 0.5));
+  // detail
+  nameplate(g, mats, 'HMT-MP80', 1.4, 1.6, 0.56, 0);
+  warningLabel(g, mats, 'DANGER', -0.15, 0.6, 0.56, 0);
+  warningLabel(g, mats, 'CAUTION', -0.15, 1.9, 0.56, 0);
+  bolts(g, mats, [[-0.65,0.32,0.5],[0.3,0.32,0.5],[1.4,0.8,0.56]]);
+  cable(g, mats, [0.3,1.8,0.14], [1.4,1.2,0.45]);
+  hazardTape(g, mats, -0.15, 0.5, 0.56, 1.0, 0.08, 0);
+  hazardTape(g, mats, -0.15, 1.95, 0.56, 1.0, 0.08, 0);
   g.scale.y = 1.1;
   g.updateMatrixWorld(true, true);
   return g;
@@ -295,8 +402,14 @@ export function buildBrakeModel(mats) {
   g.add(box(0.06, 0.06, 0.04, steelLight, 1.48, 1.0, 0.58));
   // E-stop on the control box
   g.add(cyl(0.045, 0.06, new THREE.MeshStandardMaterial({ color: 0xc0392b, metalness: 0.2, roughness: 0.5 }), 1.38, 0.95, 0.58));
-  g.scale.y = 1.1;
-  g.updateMatrixWorld(true, true);
+  // detail
+  nameplate(g, mats, 'HMT-PB60', 1.38, 1.3, 0.58, 0);
+  warningLabel(g, mats, 'DANGER', 0, 0.9, 0.18, 0);
+  warningLabel(g, mats, 'CAUTION', -0.9, 0.9, 0.46, 0);
+  bolts(g, mats, [[-1.0,0.68,0.42],[1.0,0.68,0.42],[-0.9,0.62,-0.22],[0.9,0.62,-0.22],[1.18,0.48,0.0]]);
+  cable(g, mats, [1.38,1.12,0.5], [0,0.4,0.72]);
+  hazardTape(g, mats, -1.0, 0.68, 0.46, 0.14, 1.05, 0);
+  hazardTape(g, mats, 1.0, 0.68, 0.46, 0.14, 1.05, 0);
   return g;
 }
 

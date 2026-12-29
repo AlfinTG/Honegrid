@@ -46,11 +46,35 @@ export function createGenericScene(canvas, opts = {}) {
     });
   });
 
-  // floor
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(8, 32), new THREE.MeshStandardMaterial({ color: 0x888888, metalness: 0.1, roughness: 0.9 }));
+  // floor (same textured diamond-plate standard as the press)
+  const texLoader = new THREE.TextureLoader();
+  function loadTintedTex(path, targetHex, rx, ry) {
+    const img = new Image(); img.crossOrigin = 'anonymous';
+    const tex = new THREE.Texture();
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(rx, ry); tex.colorSpace = THREE.SRGBColorSpace;
+    img.onload = () => {
+      const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+      const ctx = c.getContext('2d'); ctx.drawImage(img, 0, 0);
+      const d = ctx.getImageData(0, 0, c.width, c.height); const px = d.data;
+      const tr = (targetHex >> 16) & 0xff, tg = (targetHex >> 8) & 0xff, tb = targetHex & 0xff;
+      for (let i = 0; i < px.length; i += 4) {
+        const lum = (px[i] * 0.299 + px[i+1] * 0.587 + px[i+2] * 0.114) / 255;
+        px[i] = Math.min(255, Math.round(tr * lum * 1.4)); px[i+1] = Math.min(255, Math.round(tg * lum * 1.4)); px[i+2] = Math.min(255, Math.round(tb * lum * 1.4));
+      }
+      ctx.putImageData(d, 0, 0); tex.image = c; tex.needsUpdate = true;
+    };
+    img.src = path; return tex;
+  }
+  const floorDiff = loadTintedTex('/textures/metal_plate_diff.jpg', 0x888888, 4, 4);
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(8, 64), new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.1, roughness: 0.9, map: floorDiff }));
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
   scene.add(floor);
+  const grid = new THREE.GridHelper(24, 48, 0x26405a, 0x172836);
+  grid.position.y = 0.004;
+  grid.material.transparent = true;
+  grid.material.opacity = 0.55;
+  scene.add(grid);
 
   // build machine model
   const mats = {
