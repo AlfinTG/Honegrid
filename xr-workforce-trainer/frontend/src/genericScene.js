@@ -91,7 +91,9 @@ export function createGenericScene(canvas, opts = {}) {
 
   // frame camera to the machine's bounding box, fitting width AND height for any aspect ratio
   machineGroup.updateWorldMatrix(true, true);
-  const _box = new THREE.Box3().setFromObject(machineGroup);
+  // measure machine's own box only: exclude hotspot proxies
+  const _box = new THREE.Box3();
+  machineGroup.traverse((o) => { if (o.isMesh && !(o.userData && o.userData.stepId)) _box.expandByObject(o); });
   const _center = _box.getCenter(new THREE.Vector3());
   const _size = _box.getSize(new THREE.Vector3());
   const _corners = [];
@@ -192,6 +194,7 @@ export function createGenericScene(canvas, opts = {}) {
   // hotspots
   const hotspots = {};
   const targets = [];
+  let currentStepId = null;
   const STEP_IDS = (opts.stepIds || []);
   const GENERIC_ANCHORS = {
     lathe: { isolate: [-0.72, 1.3, 0.28], chuckkey: [-0.5, 1.2, 0.14], guard: [-0.5, 1.35, 0.28], visual: [0, 1.0, 0.2], oil: [0.12, 1.0, 0.24], estop: [-0.72, 1.2, 0.28] },
@@ -204,10 +207,10 @@ export function createGenericScene(canvas, opts = {}) {
     STEP_IDS.forEach((id, i) => {
       const g = new THREE.Group();
       const a = GENERIC_ANCHORS[machineId] && GENERIC_ANCHORS[machineId][id];
-      if (a) g.position.set(a[0], a[1], a[2]);
-      else g.position.set((i - STEP_IDS.length / 2) * 0.3, 1.0, 0.5);
-      const hitMat = new THREE.MeshBasicMaterial({ color: 0xf2a03d, transparent: true, opacity: 0.3, depthWrite: false });
-      const hit = new THREE.Mesh(new THREE.SphereGeometry(0.16, 16, 16), hitMat);
+      if (a) g.position.set(a[0], a[1], a[2] + 0.12);
+      else g.position.set((i - STEP_IDS.length / 2) * 0.3, 1.0, 0.62);
+      const hitMat = new THREE.MeshBasicMaterial({ color: 0xf2a03d, transparent: true, opacity: 0.0, depthWrite: false });
+      const hit = new THREE.Mesh(new THREE.SphereGeometry(0.3, 16, 16), hitMat);
       hit.userData.stepId = id;
       targets.push(hit);
       g.add(hit);
@@ -245,10 +248,11 @@ export function createGenericScene(canvas, opts = {}) {
 
   let state = { locked: false };
   function markDone(id) { const h = hotspots[id]; if (h) h.visible = false; }
-  function resetRound(plan) { /* no-op for generic */ }
+  function resetRound(plan) { if (isTrain) { Object.keys(hotspots).forEach((id) => { if (hotspots[id]) hotspots[id].visible = true; }); setPlan(plan); } }
   function lock() { state.locked = true; }
   function unlock() { state.locked = false; }
   function setFocus(id) {
+    currentStepId = id;
     STEP_IDS.forEach((sid) => {
       const h = hotspots[sid];
       if (!h) return;
@@ -283,17 +287,30 @@ export function createGenericScene(canvas, opts = {}) {
   // click handling
   const raycaster = new THREE.Raycaster();
   const mouse = new THREE.Vector2();
+  function pickClient(x, y) {
+    const rect = canvas.getBoundingClientRect();
+    mouse.x = ((x - rect.left) / rect.width) * 2 - 1;
+    mouse.y = -((y - rect.top) / rect.height) * 2 + 1;
+    raycaster.setFromCamera(mouse, camera);
+    const hits = raycaster.intersectObjects(targets, false);
+    let chosen = null;
+    for (const h of hits) {
+      const id = h.object.userData.stepId;
+      const hs = hotspots[id];
+      if (!hs || !hs.visible) continue;
+      if (currentStepId && id === currentStepId) { chosen = id; break; }
+      if (!chosen) chosen = id;
+    }
+    return chosen;
+  }
   function onClick(e) {
     if (state.locked) return;
     const rect = canvas.getBoundingClientRect();
     mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
     mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
     raycaster.setFromCamera(mouse, camera);
-    const hits = raycaster.intersectObjects(targets, false);
-    if (hits.length > 0) {
-      const id = hits[0].object.userData.stepId;
-      if (id) onAction(id);
-    }
+    const id = pickClient(e.clientX, e.clientY);
+    if (id) onAction(id);
   }
   canvas.addEventListener('click', onClick);
 
@@ -312,6 +329,7 @@ export function createGenericScene(canvas, opts = {}) {
     }
   }
   canvas.addEventListener('touchstart', onTouch, { passive: true });
+
 
   return { markDone, resetRound, lock, unlock, setPlan, setFocus, dispose, targets, hotspots };
 }

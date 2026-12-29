@@ -693,6 +693,7 @@ export function createPressScene(canvas, opts = {}) {
 
   const hotspots = {};
   const targets = [];
+  let currentStepId = null;
   const basicAmber = new THREE.MeshBasicMaterial({ color: AMBER });
   const basicAmberSoft = new THREE.MeshBasicMaterial({ color: AMBER, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false });
   const basicAmberBright = new THREE.MeshBasicMaterial({ color: 0xffc94a, transparent: true, opacity: 0.4, side: THREE.DoubleSide, depthWrite: false });
@@ -701,7 +702,9 @@ export function createPressScene(canvas, opts = {}) {
     STEP_IDS.forEach((id) => {
       const g = new THREE.Group();
       if (anchors[id]) g.position.copy(anchors[id]);
-      const hit = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 16), new THREE.MeshBasicMaterial({ color: 0xf2a03d, transparent: true, opacity: 0.3, depthWrite: false }));
+      // move proxy slightly forward so nothing occludes it
+      g.position.z += 0.12;
+      const hit = new THREE.Mesh(new THREE.SphereGeometry(0.35, 16, 16), new THREE.MeshBasicMaterial({ color: 0xf2a03d, transparent: true, opacity: 0.0, depthWrite: false }));
       hit.userData.stepId = id;
       targets.push(hit);
       g.add(hit);
@@ -744,7 +747,9 @@ export function createPressScene(canvas, opts = {}) {
   let pressFrameCorners = [];
   function pressFrameDistance(aspect) {
     press.updateWorldMatrix(true, true);
-    const box = new THREE.Box3().setFromObject(press);
+    // measure the machine's own projected box only: exclude hotspot proxies
+    const box = new THREE.Box3();
+    press.traverse((o) => { if (o.isMesh && !(o.userData && o.userData.stepId)) box.expandByObject(o); });
     const center = box.getCenter(new THREE.Vector3());
     const size = box.getSize(new THREE.Vector3());
     const target = center.clone();
@@ -763,7 +768,7 @@ export function createPressScene(canvas, opts = {}) {
       const proj = new THREE.Matrix4().multiplyMatrices(tmpCam.projectionMatrix, tmpCam.matrixWorldInverse);
       for (const c of corners) {
         const v = c.clone().applyMatrix4(proj);
-        if (v.x < -0.88 || v.x > 0.88) return false;
+        if (v.x < -0.94 || v.x > 0.94) return false;
         if (v.y < -0.85 || v.y > 0.9) return false;
       }
       return true;
@@ -922,6 +927,7 @@ export function createPressScene(canvas, opts = {}) {
 
   function markDone(id) { applyStepVisual(id); const h = hotspots[id]; if (h) h.visible = false; }
   function setFocus(id) {
+    currentStepId = id;
     STEP_IDS.forEach((sid) => {
       const h = hotspots[sid]; if (!h) return;
       const hit = h.children && h.children[0];
@@ -944,7 +950,7 @@ export function createPressScene(canvas, opts = {}) {
   }
   function resetRound(plan) {
     resetVisuals();
-    if (isTrain) { setPlan(plan); }
+    if (isTrain) { Object.keys(hotspots).forEach((id) => { if (hotspots[id]) hotspots[id].visible = true; }); setPlan(plan); }
     state.locked = false;
   }
 
@@ -954,12 +960,15 @@ export function createPressScene(canvas, opts = {}) {
   function pickFromRay(ray) {
     raycaster.ray.copy(ray);
     const hits = raycaster.intersectObjects(targets, false);
+    let chosen = null;
     for (const h of hits) {
       const id = h.object.userData.stepId;
       const hs = hotspots[id];
-      if (hs && hs.visible) return id;
+      if (!hs || !hs.visible) continue;
+      if (currentStepId && id === currentStepId) { chosen = id; break; }
+      if (!chosen) chosen = id;
     }
-    return null;
+    return chosen;
   }
   function pickClient(clientX, clientY) {
     const r = canvas.getBoundingClientRect();
@@ -978,6 +987,7 @@ export function createPressScene(canvas, opts = {}) {
     if (id) onAction(id);
   }
   if (isTrain) { canvas.addEventListener('pointerdown', onPointerDown); canvas.addEventListener('pointerup', onPointerUp); }
+
 
   // ---- WebXR controllers ----
   const xrControllers = [];

@@ -206,7 +206,7 @@ export default function Training({ navigate }) {
   useEffect(() => {
     if (phase !== 'run') return undefined;
     const t = setInterval(() => {
-      if (tapCountRef.current >= 8 && expected) setShowFallback(true);
+      if (tapCountRef.current >= 6 && expected) setShowFallback(true);
     }, 250);
     return () => clearInterval(t);
   }, [phase, expected]);
@@ -517,7 +517,7 @@ export default function Training({ navigate }) {
                 {(autoHint || hintArmed) && STEP_MAP[expected].hint && (
                   <div className="step-panel-hint">{STEP_MAP[expected].hint}</div>
                 )}
-                <div className="step-panel-action">Touch the {STEP_MAP[expected].short.toLowerCase()} on the machine in 3D</div>
+                <div className="step-panel-action">Touch the {expected === 'isolate' ? 'isolator switch' : STEP_MAP[expected].short.toLowerCase()} on the machine in 3D</div>
                 {stepConfirm && <div className="step-panel-confirm">{stepConfirm}</div>}
                 {showFallback && (
                   <button type="button" className="step-panel-fallback" onClick={() => {
