@@ -76,6 +76,7 @@ export function createGenericScene(canvas, opts = {}) {
   _target.y = _center.y + Math.min(0.15, _size.y * 0.08);
   const EYE_Y = _target.y + Math.max(0.8, _size.y * 0.4);
   let _userMoved = false;
+  let _lastDistance = 0;
   function _fitDistance(aspect) {
     const tmpCam = new THREE.PerspectiveCamera(70, aspect, 0.1, 80);
     tmpCam.updateProjectionMatrix();
@@ -107,11 +108,35 @@ export function createGenericScene(canvas, opts = {}) {
     camera.aspect = aspect;
     if (!_userMoved) {
       const d = _fitDistance(aspect);
+      _lastDistance = d;
       camera.position.set(_center.x, EYE_Y, _center.z + d);
       controls.target.copy(_target);
+      console.log('[genericScene] machine=' + machineId + ' aspect=' + aspect.toFixed(3) + ' distance=' + d.toFixed(3) + ' size=' + _size.x.toFixed(2) + 'x' + _size.y.toFixed(2) + 'x' + _size.z.toFixed(2));
     }
     camera.updateProjectionMatrix();
     controls.update();
+    // measure on-screen box of the machine bounding box
+    try {
+      camera.updateMatrixWorld();
+      const proj = new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      for (const c of _corners) {
+        const v = c.clone().applyMatrix4(proj);
+        minX = Math.min(minX, v.x); maxX = Math.max(maxX, v.x);
+        minY = Math.min(minY, v.y); maxY = Math.max(maxY, v.y);
+      }
+      const w = canvas.clientWidth || 800;
+      const h = canvas.clientHeight || 600;
+      const widthFill = (maxX - minX) / 2;
+      const heightFill = (maxY - minY) / 2;
+      const topPx = (1 - maxY) * h / 2;
+      const bottomPx = (1 + minY) * h / 2;
+      const meas = { machine: machineId, distance: _lastDistance, aspect: w / h, widthFill, heightFill, topPx, bottomPx, w, h, minX, maxX, minY, maxY };
+      console.log('[genericScene][measure] ' + JSON.stringify(meas));
+      window.__frameMeasure = meas;
+      window.__frameMeasureAll = window.__frameMeasureAll || {};
+      window.__frameMeasureAll[machineId] = meas;
+    } catch (e) { console.warn('measure failed', e); }
   }
 
   // camera target

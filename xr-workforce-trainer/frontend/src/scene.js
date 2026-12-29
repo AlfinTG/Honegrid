@@ -753,6 +753,7 @@ export function createPressScene(canvas, opts = {}) {
     const corners = [];
     for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z of [box.min.z, box.max.z]) corners.push(new THREE.Vector3(x, y, z));
     pressFrameCorners = corners;
+    console.log('[press] bbox size', size.x.toFixed(2), size.y.toFixed(2), size.z.toFixed(2), 'corners', corners.length, 'aspect', aspect.toFixed(3));
     const tmpCam = new THREE.PerspectiveCamera(70, aspect, 0.1, 80);
     tmpCam.updateProjectionMatrix();
     function ok(d) {
@@ -779,7 +780,11 @@ export function createPressScene(canvas, opts = {}) {
   }
   function frameCamera() {
     if (!isTrain || ar) return;
-    const aspect = Math.max(0.1, camera.aspect);
+    const w0 = canvas.clientWidth || 800;
+    const h0 = canvas.clientHeight || 600;
+    const aspect = Math.max(0.1, w0 / h0);
+    camera.aspect = aspect;
+    renderer.setSize(w0, h0, false);
     const narrow = aspect < 0.85;
     camera.fov = 70;
     controls.minDistance = 1.0;
@@ -788,7 +793,25 @@ export function createPressScene(canvas, opts = {}) {
       const d = pressFrameDistance(aspect);
       camera.position.set(pressFrameCenterX, pressFrameEyeY, pressFrameCenterZ + d);
       controls.target.copy(pressFrameTarget);
+      console.log('[pressScene] aspect=' + aspect.toFixed(3) + ' distance=' + d.toFixed(3));
     }
+    // measure
+    try {
+      camera.updateMatrixWorld();
+      const proj = new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+      let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity;
+      for (const c of pressFrameCorners) {
+        const v = c.clone().applyMatrix4(proj);
+        minX=Math.min(minX,v.x); maxX=Math.max(maxX,v.x);
+        minY=Math.min(minY,v.y); maxY=Math.max(maxY,v.y);
+      }
+      const w = canvas.clientWidth || 800, h = canvas.clientHeight || 600;
+      const meas = { machine:'press', distance: camera.position.z - pressFrameCenterZ, aspect: w/h, widthFill:(maxX-minX)/2, heightFill:(maxY-minY)/2, topPx:(1-maxY)*h/2, bottomPx:(1+minY)*h/2, w, h };
+      console.log('[pressScene][measure] ' + JSON.stringify(meas));
+      window.__frameMeasure = meas;
+      window.__frameMeasureAll = window.__frameMeasureAll || {};
+      window.__frameMeasureAll.press = meas;
+    } catch(e){ console.warn('measure failed', e); }
     camera.updateProjectionMatrix();
     controls.update();
   }
@@ -901,6 +924,7 @@ export function createPressScene(canvas, opts = {}) {
   function markDone(id) { applyStepVisual(id); const h = hotspots[id]; if (h) h.visible = false; }
   function setPlan(plan = {}) {
     if (!isTrain) return;
+    if (!plan) return;
     const showLabels = plan.showChecklist !== false;
     const hintSteps = plan.hintSteps || [];
     STEP_IDS.forEach((id) => {

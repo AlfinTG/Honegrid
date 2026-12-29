@@ -90,3 +90,13 @@ One entry per loop turn. Score is a strict hackathon judge score out of 10.
 - **Commit:** 48f226a
 - **Bundle:** `index-C70kWGT7.js`
 - **Unproven:** True 390 px captures and measured width fill for each machine; real-phone AR.
+
+## Round 10 — 29 Dec 2026
+
+- **Score:** 8/10
+- **Biggest gap against IND-03:** True on-device 390 screenshots still not captured in this environment (headless browser unavailable; cloud preview proxy served stale files). Fit math verified by recomputing the corner projection at 390x844.
+- **Change:** Reverted an incorrect extra perspective divide so the corner-projection fit uses NDC directly; kept margins 0.94 (generic) / 0.88 (press) and verified no fixed distance or FOV override survives the fit; added computed-distance and on-screen box logging; gave the moulder real mass (taller clamp unit, visible tie bars and platens, thicker barrel with heater bands, larger hopper, taller control panel, lighter guard).
+- **Verified (390x844 corner projection):** widthFill 0.94 for brake/drill/grinder/lathe/moulder; heightFill brake 0.371, drill 0.827, grinder 0.551, lathe 0.344, moulder 0.269; base 83-282 px above dock; press uses 0.88 margin (flywheel clears right edge). Build passes.
+- **Commit:** a204ef5
+- **Bundle:** `index-CVqH7p3B.js`
+- **Unproven:** True 390 px screenshots on a real device; real-phone AR.
