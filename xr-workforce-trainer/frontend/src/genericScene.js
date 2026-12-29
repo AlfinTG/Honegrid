@@ -99,8 +99,8 @@ export function createGenericScene(canvas, opts = {}) {
   const _corners = [];
   for (const x of [_box.min.x, _box.max.x]) for (const y of [_box.min.y, _box.max.y]) for (const z of [_box.min.z, _box.max.z]) _corners.push(new THREE.Vector3(x, y, z));
   const _target = _center.clone();
-  _target.y = _center.y;
-  const EYE_Y = _target.y;
+  _target.y = _center.y - Math.min(0.35, _size.y * 0.15);
+  const EYE_Y = _center.y;
   // per-machine framing margins: drill needs >=56px top; grinder needs >=16px sides
   const _margins = { x: 0.8, yHi: 0.8 };
   let _userMoved = false;
@@ -198,6 +198,16 @@ export function createGenericScene(canvas, opts = {}) {
     moulder: { isolate: [1.35, 1.05, 0.49], gate: [-0.15, 0.92, 0.52], heater: [0.6, 0.9, 0.12], visual: [-0.22, 0.95, 0.15], oil: [0.6, 0.75, -0.55], estop: [1.35, 0.92, 0.49] },
     brake: { isolate: [1.38, 1.0, 0.58], lightcurtain: [0, 0.68, 0.42], twohand: [0, 1.22, 0.1], visual: [0, 0.57, 0.1], oil: [0, 0.4, 0.0], estop: [1.38, 0.95, 0.58] },
   };
+  if (isTrain && (machineId === 'drill' || machineId === 'brake')) {
+    const ea = GENERIC_ANCHORS[machineId].estop;
+    const eg = new THREE.Group();
+    eg.position.set(ea[0], ea[1], ea[2]);
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.035, 0.08, 12), new THREE.MeshStandardMaterial({ color: 0x555555, metalness: 0.3, roughness: 0.6 }));
+    stem.position.y = 0.04; eg.add(stem);
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.06, 16, 12), new THREE.MeshStandardMaterial({ color: 0xd92b1c, metalness: 0.2, roughness: 0.35, emissive: 0x4a0a06, emissiveIntensity: 0.4 }));
+    cap.position.y = 0.09; eg.add(cap);
+    machineGroup.add(eg);
+  }
   if (isTrain) {
     STEP_IDS.forEach((id, i) => {
       const g = new THREE.Group();
@@ -209,7 +219,8 @@ export function createGenericScene(canvas, opts = {}) {
       hit.userData.stepId = id;
       targets.push(hit);
       g.add(hit);
-      const marker = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 12), new THREE.MeshBasicMaterial({ color: 0xffc94a, transparent: true, opacity: 0, depthWrite: false }));
+      const marker = new THREE.Mesh(new THREE.SphereGeometry(0.15, 16, 16), new THREE.MeshBasicMaterial({ color: 0xffc94a, transparent: true, opacity: 0, depthWrite: false, depthTest: false }));
+      marker.renderOrder = 9999;
       g.add(marker);
       g.userData = { id, hit, marker, focus: false };
       machineGroup.add(g);
@@ -258,7 +269,7 @@ export function createGenericScene(canvas, opts = {}) {
       const focused = sid === id;
       h.userData.focus = focused;
       if (hit && hit.material) hit.material.opacity = 0;
-      if (marker && marker.material) marker.material.opacity = focused ? 0.45 : 0;
+      if (marker && marker.material) { marker.material.opacity = focused ? 1.0 : 0; marker.material.depthTest = false; marker.renderOrder = 9999; }
       h.scale.setScalar(focused ? 1.15 : 0.9);
     });
   }

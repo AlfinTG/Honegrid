@@ -518,9 +518,12 @@ export function createPressScene(canvas, opts = {}) {
   }
   // lubrication point (oil)
   const oilPoint = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.06, 16), mat(0x1b1d21, { metalness: 0.4, roughness: 0.4 }));
-  oilPoint.rotation.x = Math.PI / 2; oilPoint.position.set(-0.72, 1.1, 0.76);
+  oilPoint.rotation.x = Math.PI / 2; oilPoint.position.set(-0.72, 1.1, 0.8);
   press.add(oilPoint);
-  press.add(box(0.12, 0.12, 0.04, amberPaint, -0.72, 1.0, 0.78));
+  press.add(box(0.12, 0.12, 0.04, amberPaint, -0.72, 1.0, 0.82));
+  const oilGlass = new THREE.Mesh(new THREE.SphereGeometry(0.07, 16, 12), new THREE.MeshPhysicalMaterial({ color: 0x8fd3ff, transparent: true, opacity: 0.65, roughness: 0.05, transmission: 0.7, thickness: 0.1 }));
+  oilGlass.position.set(-0.72, 1.1, 0.86);
+  press.add(oilGlass);
 
 
   // foot pedal with guard (front-left of machine)
@@ -622,7 +625,7 @@ export function createPressScene(canvas, opts = {}) {
   ctrlPost.add(powerGlow);
   // E-stop
   const estop = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.09, 24), mat(0xd92b1c, { metalness: 0.25, roughness: 0.35, emissive: 0x4a0a06, emissiveIntensity: 0.6 }));
-  estop.rotation.x = Math.PI / 2; estop.position.set(0, 1.25, 0.32);
+  estop.rotation.x = Math.PI / 2; estop.position.set(0, 1.25, 0.40);
   ctrlPost.add(estop);
 
   // two-hand control buttons on control cabinet front
@@ -680,7 +683,7 @@ export function createPressScene(canvas, opts = {}) {
     guard: new THREE.Vector3(0 * scale, 1.62 * scale, 0.78 * scale).add(new THREE.Vector3(0, 0, zoff)),
     twohand: new THREE.Vector3(1.0 * scale, 0.94 * scale, 0.92 * scale).add(new THREE.Vector3(0, 0, zoff)),
     footpedal: new THREE.Vector3(-0.6 * scale, 0.15 * scale, 1.0 * scale).add(new THREE.Vector3(0, 0, zoff)),
-    oil: new THREE.Vector3(-0.72 * scale, 1.1 * scale, 0.76 * scale).add(new THREE.Vector3(0, 0, zoff)),
+    oil: new THREE.Vector3(-0.72 * scale, 1.1 * scale, 0.8 * scale).add(new THREE.Vector3(0, 0, zoff)),
     estop: new THREE.Vector3(1.0 * scale, 1.25 * scale, 0.95 * scale).add(new THREE.Vector3(0, 0, zoff)),
   };
 
@@ -708,7 +711,8 @@ export function createPressScene(canvas, opts = {}) {
       hit.userData.stepId = id;
       targets.push(hit);
       g.add(hit);
-      const marker = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 12), new THREE.MeshBasicMaterial({ color: 0xffc94a, transparent: true, opacity: 0, depthWrite: false }));
+      const marker = new THREE.Mesh(new THREE.SphereGeometry(0.15, 16, 16), new THREE.MeshBasicMaterial({ color: 0xffc94a, transparent: true, opacity: 0, depthWrite: false, depthTest: false }));
+      marker.renderOrder = 9999;
       g.add(marker);
       g.userData = { id, hit, marker, focus: false };
       press.add(g);
@@ -755,8 +759,8 @@ export function createPressScene(canvas, opts = {}) {
     const center = box.getCenter(new THREE.Vector3());
     const size = box.getSize(new THREE.Vector3());
     const target = center.clone();
-    target.y = center.y;
-    const eyeY = target.y;
+    target.y = center.y - Math.min(0.4, size.y * 0.15);
+    const eyeY = center.y;
     const corners = [];
     for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z of [box.min.z, box.max.z]) corners.push(new THREE.Vector3(x, y, z));
     pressFrameCorners = corners;
@@ -935,7 +939,7 @@ export function createPressScene(canvas, opts = {}) {
       const focused = sid === id;
       if (h.userData) h.userData.focus = focused;
       if (hit && hit.material) hit.material.opacity = 0;
-      if (marker && marker.material) marker.material.opacity = focused ? 0.45 : 0;
+      if (marker && marker.material) { marker.material.opacity = focused ? 1.0 : 0; marker.material.depthTest = false; marker.renderOrder = 9999; }
       h.scale.setScalar(focused ? 1.15 : 0.9);
     });
   }
